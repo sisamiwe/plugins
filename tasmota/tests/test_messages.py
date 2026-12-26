@@ -3,6 +3,7 @@ Messages from tasmota devices, as the plugin turns them into device data and ite
 """
 
 import os
+from datetime import timedelta
 from unittest import mock
 
 from .base import TasmotaTestBase
@@ -131,6 +132,15 @@ class TestLights(MessageTestBase):
 
 
 class TestLightState(MessageTestBase):
+    def lights(self, payload: dict) -> tuple:
+        self.state(payload)
+        lights = self.tasmota.tasmota_devices['dev1']['lights']
+        return lights.get('fade'), lights.get('ledtable'), lights.get('scheme')
+
+    def test_switched_off_options_and_scheme_zero_are_stored(self):
+        self.assertEqual((True, True, 2), self.lights({'Fade': 'ON', 'LedTable': 'ON', 'Scheme': 2}))
+        self.assertEqual((False, False, 0), self.lights({'Fade': 'OFF', 'LedTable': 'OFF', 'Scheme': 0}))
+
     def test_state_of_a_light_sets_relay_and_light_items(self):
         for power, expected in (('ON', True), ('OFF', False)):
             with self.subTest(power=power):
@@ -270,3 +280,65 @@ class TestSensors(MessageTestBase):
         self.sensor({'BMP280': {'Temperature': 20.0}, 'DS18B20': {'Temperature': 18.0}})
 
         self.assertEqual(20.0, self.value('dev1.temp'))
+
+
+class TestOnlineStatus(MessageTestBase):
+    """The timezone of shNG may differ from the one of the system."""
+
+    def online_after(self, clock_offset: timedelta, silence: timedelta) -> bool:
+        start = self.tasmota.shtime.now() + clock_offset
+        with mock.patch.object(self.tasmota.shtime, 'now', return_value=start) as now:
+            self.tasmota.on_mqtt_lwt_message('tele/dev1/LWT', True, 0, False)
+            now.return_value = start + silence
+            self.tasmota.check_online_status()
+        return self.tasmota.tasmota_devices['dev1']['online']
+
+    def test_recently_seen_device_stays_online(self):
+        self.assertTrue(self.online_after(timedelta(hours=-2), timedelta(seconds=10)))
+
+    def test_silent_device_goes_offline(self):
+        self.assertFalse(self.online_after(timedelta(hours=2), timedelta(seconds=400)))
+
+
+class TestSetOption(MessageTestBase):
+    def test_option_of_a_normal_device_does_not_make_it_a_zigbee_bridge(self):
+        self.result({'SetOption83': 'ON'})
+
+        self.assertFalse(self.tasmota.has_zigbee('dev1'))
+        self.assertEqual('', self.tasmota.get_tasmota_device_w_zigbee())
+
+    def test_options_of_a_zigbee_bridge_complete_its_setup(self):
+        self.tasmota.tasmota_devices['dev1']['zigbee']['status'] = 'discovered'
+
+        for option, value in self.tasmota.ZIGBEE_BRIDGE_DEFAULT_OPTIONS.items():
+            self.result({option: value})
+
+        self.assertEqual('set', self.tasmota.tasmota_devices['dev1']['zigbee']['status'])
+
+
+class TestStop(MessageTestBase):
+    def test_stop_removes_all_schedulers(self):
+        with mock.patch.object(self.tasmota, 'scheduler_add') as added:
+            with mock.patch.object(self.tasmota, 'scheduler_remove') as removed:
+                self.tasmota.run()
+                self.tasmota.stop()
+
+        self.assertEqual(
+            sorted(call.args[0] for call in added.call_args_list),
+            sorted(call.args[0] for call in removed.call_args_list),
+        )
+
+
+class TestSensorTables(MessageTestBase):
+    """Which sensor tables the web interface shows."""
+
+    def test_numbered_and_pressure_sensors_are_environmental_sensors(self):
+        self.tasmota.on_mqtt_message(
+            'tele/dev1/SENSOR', {'DS18B20-1': {'Temperature': 18.0}, 'BME280': {'Pressure': 1013.2}}, 0, False
+        )
+
+        for topic in ('dev1', ''):
+            with self.subTest(topic=topic):
+                self.assertEqual(
+                    (True, False), (self.tasmota.has_env_sensor(topic), self.tasmota.has_other_sensor(topic))
+                )

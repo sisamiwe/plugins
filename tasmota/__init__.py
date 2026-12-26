@@ -181,6 +181,7 @@ class Tasmota(MqttPlugin):
         self.alive = False
         self.logger.debug('Stop method called')
         self.scheduler_remove('check_online_status')
+        self.scheduler_remove('add_tasmota_subscriptions')
 
         # stop subscription to all topics
         self.stop_subscriptions()
@@ -1359,20 +1360,20 @@ class Tasmota(MqttPlugin):
             self._set_item_value(device, 'white', white, function)
 
         scheme = payload.get('Scheme')
-        if scheme:
+        if scheme is not None:
             self.tasmota_devices[device]['lights']['scheme'] = scheme
 
         fade = payload.get('Fade')
-        if fade:
-            self.tasmota_devices[device]['lights']['fade'] = bool(fade)
+        if fade is not None:
+            self.tasmota_devices[device]['lights']['fade'] = Utils.to_bool(fade, default=False)
 
         speed = payload.get('Speed')
         if speed:
             self.tasmota_devices[device]['lights']['speed'] = speed
 
         ledtable = payload.get('LedTable')
-        if ledtable:
-            self.tasmota_devices[device]['lights']['ledtable'] = bool(ledtable)
+        if ledtable is not None:
+            self.tasmota_devices[device]['lights']['ledtable'] = Utils.to_bool(ledtable, default=False)
 
     def _handle_power(self, device: str, function: str, payload: dict) -> None:
         """
@@ -1572,6 +1573,9 @@ class Tasmota(MqttPlugin):
 
         # handle Setting listed in Zigbee Bridge Settings (wenn erster Key des Payload-Dict in Zigbee_Bridge_Default_Setting...)
         if next(iter(payload)) in self.ZIGBEE_BRIDGE_DEFAULT_OPTIONS:
+            # any device may report one of these options, only a zigbee bridge has a setup to complete
+            if not self.tasmota_devices[device]['zigbee'] and device not in self.tasmota_zb_bridge_topics:
+                return
             if not self.tasmota_devices[device]['zigbee'].get('setting'):
                 self.tasmota_devices[device]['zigbee']['setting'] = {}
             self.tasmota_devices[device]['zigbee']['setting'].update(payload)
@@ -1621,11 +1625,12 @@ class Tasmota(MqttPlugin):
         """
 
         self.logger.info('check_online_status: Checking online status of connected devices')
+        now = self.shtime.now().replace(tzinfo=None)
         for tasmota_topic in self.tasmota_devices:
             if self.tasmota_devices[tasmota_topic].get('online') is True and self.tasmota_devices[tasmota_topic].get(
                 'online_timeout'
             ):
-                if self.tasmota_devices[tasmota_topic]['online_timeout'] < datetime.now():
+                if self.tasmota_devices[tasmota_topic]['online_timeout'] < now:
                     self._set_device_offline(tasmota_topic)
                 else:
                     self.logger.debug(f'check_online_status: Checking online status of {tasmota_topic} successful')
@@ -1857,7 +1862,7 @@ class Tasmota(MqttPlugin):
         self.tasmota_devices[tasmota_topic]['online'] = False
         self._set_item_value(tasmota_topic, 'online', False, 'check_online_status')
         self.logger.info(
-            f'{tasmota_topic} is not online any more - online_timeout={self.tasmota_devices[tasmota_topic]["online_timeout"]}, now={datetime.now()}'
+            f'{tasmota_topic} is not online any more - online_timeout={self.tasmota_devices[tasmota_topic]["online_timeout"]}, now={self.shtime.now().replace(tzinfo=None)}'
         )
 
         # reset the device state; zigbee holds the bridge configuration
@@ -2118,13 +2123,14 @@ class Tasmota(MqttPlugin):
         """
 
         if tasmota_topic:
-            return any(
-                sensor in self.ENV_SENSOR for sensor in self.tasmota_devices.get(tasmota_topic, {}).get('sensors', [])
-            )
+            devices = [self.tasmota_devices.get(tasmota_topic, {})]
+        else:
+            devices = list(self.tasmota_devices.values())
 
         return any(
-            any(sensor in self.ENV_SENSOR for sensor in device.get('sensors', []))
-            for device in self.tasmota_devices.values()
+            self._env_sensor_type(sensor) in self.ENV_SENSOR
+            for device in devices
+            for sensor in device.get('sensors', [])
         )
 
     def has_ds18b20_sensor(self, tasmota_topic: str = ''):
@@ -2148,13 +2154,14 @@ class Tasmota(MqttPlugin):
         """
 
         if tasmota_topic:
-            return any(
-                sensor not in self.SENSORS for sensor in self.tasmota_devices.get(tasmota_topic, {}).get('sensors', [])
-            )
+            devices = [self.tasmota_devices.get(tasmota_topic, {})]
+        else:
+            devices = list(self.tasmota_devices.values())
 
         return any(
-            any(sensor not in self.SENSORS for sensor in device.get('sensors', []))
-            for device in self.tasmota_devices.values()
+            self._env_sensor_type(sensor) not in self.SENSORS
+            for device in devices
+            for sensor in device.get('sensors', [])
         )
 
 
