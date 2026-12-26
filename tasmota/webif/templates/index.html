@@ -82,10 +82,24 @@ Activate that function if needed, otherwise just remove the line to increase per
 {% block pluginscripts %}
 	<!-- handleUpdatedData -->
 	<script>
+		// Names and values come from MQTT and are inserted into the page as HTML: escape all of them
+		function escapeHtml(data) {
+			if (typeof data === 'string') {
+				return data.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+			}
+			if (Array.isArray(data)) {
+				return data.map(escapeHtml);
+			}
+			if (data !== null && typeof data === 'object') {
+				return Object.fromEntries(Object.entries(data).map(([key, value]) => [escapeHtml(key), escapeHtml(value)]));
+			}
+			return data;
+		}
+
 		function handleUpdatedData(response, dataSet=null) {
 
 			if (dataSet === 'items_info') {
-				var objResponse = JSON.parse(response);
+				var objResponse = escapeHtml(JSON.parse(response));
 				myProto = document.getElementById(dataSet);
 				console.log("myProto=" + myProto)
 				
@@ -94,7 +108,7 @@ Activate that function if needed, otherwise just remove the line to increase per
 
 			} 
 			else if (dataSet === 'devices_info') {
-				var objResponse = JSON.parse(response);
+				var objResponse = escapeHtml(JSON.parse(response));
 				myProto = document.getElementById(dataSet);
 				console.log("myProto=" + myProto)
 
@@ -104,7 +118,7 @@ Activate that function if needed, otherwise just remove the line to increase per
 				shngUpdateText_NEW('tasmota_count', Object.keys(objResponse[dataSet]).length, null, 5);
 			}
 			else if (dataSet === 'zigbee_info') {
-				var objResponse = JSON.parse(response);
+				var objResponse = escapeHtml(JSON.parse(response));
 				myProto = document.getElementById(dataSet);
 				console.log("myProto=" + myProto)
 
@@ -114,7 +128,7 @@ Activate that function if needed, otherwise just remove the line to increase per
 				shngUpdateText_NEW('zigbee_count', Object.keys(objResponse[dataSet]).length, null, 5);
 			}
 			else if (dataSet === 'broker_info') {
-				var objResponse = JSON.parse(response);
+				var objResponse = escapeHtml(JSON.parse(response));
 				myProto = document.getElementById(dataSet);
 				console.log("myProto=" + myProto)
 
@@ -122,7 +136,7 @@ Activate that function if needed, otherwise just remove the line to increase per
 				UpdateTable_Broker(objResponse[dataSet]);
 			}
 			else if (dataSet === 'details_info') {
-				var objResponse = JSON.parse(response);
+				var objResponse = escapeHtml(JSON.parse(response));
 				myProto = document.getElementById(dataSet);
 				console.log("myProto=" + myProto)
 
@@ -204,7 +218,7 @@ Activate that function if needed, otherwise just remove the line to increase per
 				var newRowContentDevice = [
 					'', 
 					`<a class="text-shng" href="http://${device_data.ip}" target="_blank">${device}</a>`, 
-					device_data.online || "-", 
+					device_data.online ?? "-", 
 					device_data.friendly_name || "-", 
 					device_data.mac || "-", 
 					device_data.ip || "-", 
@@ -212,10 +226,10 @@ Activate that function if needed, otherwise just remove the line to increase per
 					getSensorList(device_data), 
 					device_data.fw_ver || "-", 
 					device_data.module || "-", 
-					device_data.wifi_signal || "-", 
+					device_data.wifi_signal ?? "-", 
 					`
 					<button id="ping" type="button" class="btn actionbutton btn-shng btn-sm" title="{{ _('Statusabfrage auslösen') }}" 
-							onclick="$('#button_id').val('tasmota_status');$('#button').val('${device}');$('#button_pressed').submit();">
+							data-device="${device}" onclick="$('#button_id').val('tasmota_status');$('#button').val(this.dataset.device);$('#button_pressed').submit();">
 					<i class="fas fa-redo"></i>
 					</button>
 					`,
@@ -417,10 +431,10 @@ Activate that function if needed, otherwise just remove the line to increase per
 					lights.hsb || "-",
 					formatValueWithUnit(lights.dimmer, '%'), 
 					lights.color || "-",
-					lights.ct || "-",
+					lights.ct ?? "-",
 					lights.scheme ?? "-",
 					lights.fade ?? "-",
-					lights.speed || "-",
+					lights.speed ?? "-",
 					lights.ledtable ?? "-",
 				];
 
@@ -486,12 +500,12 @@ Activate that function if needed, otherwise just remove the line to increase per
 					zigbee_device_data.ieeeaddr || "-", 
 					zigbee_device_data.manufacturer || "-", 
 					zigbee_device_data.modelid || "-", 
-					zigbee_device_data.linkquality || "-", 
-					zigbee_device_data.batterypercentage || "-", 
+					zigbee_device_data.linkquality ?? "-", 
+					zigbee_device_data.batterypercentage ?? "-", 
 					zigbee_device_data.lastseenepoch || "-",
 					`
 					<button id="ping" type="button" class="btn actionbutton btn-shng btn-sm" title="{{ _('Statusabfrage auslösen') }}" 
-							onclick="$('#button_id').val('zb_status');$('#button').val('${zigbee_device}');$('#button_pressed').submit();">
+							data-device="${zigbee_device}" onclick="$('#button_id').val('zb_status');$('#button').val(this.dataset.device);$('#button_pressed').submit();">
 					<i class="fas fa-redo"></i>
 					</button>
 					`,
@@ -565,7 +579,7 @@ Activate that function if needed, otherwise just remove the line to increase per
 					var newRowContent = [
 						'',
 						info,
-						info_data || "-", 
+						info_data ?? "-", 
 					];
 					
 					// Define cell ids content
@@ -588,9 +602,9 @@ Activate that function if needed, otherwise just remove the line to increase per
 				var newRowContent = [
 					'',
 					'Durchschnittlich Messages je Minute empfangen',
-					tableData.msg_rcv_1min || "-",
-					tableData.msg_rcv_5min || "-",
-					tableData.msg_rcv_15min || "-",
+					tableData.msg_rcv_1min ?? "-",
+					tableData.msg_rcv_5min ?? "-",
+					tableData.msg_rcv_15min ?? "-",
 				];
 				
 				// Define cell ids content
@@ -613,9 +627,9 @@ Activate that function if needed, otherwise just remove the line to increase per
 				var newRowContent = [
 					'',
 					'Durchschnittlich Messages je Minute gesendet',
-					tableData.msg_snt_1min || "-",
-					tableData.msg_snt_5min || "-",
-					tableData.msg_snt_15min || "-",
+					tableData.msg_snt_1min ?? "-",
+					tableData.msg_snt_5min ?? "-",
+					tableData.msg_snt_15min ?? "-",
 				];
 				
 				// Define cell ids content
