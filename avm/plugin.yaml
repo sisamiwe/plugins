@@ -881,7 +881,8 @@ item_structs:
             avm_data_type@instance: device_hostname
             visu_acl: ro
 
-    aha_general:
+    # smarthome devices (AHA-HTTP-Interface or REST API)
+    smarthome_general:
         name:
             type: str
             avm_data_type@instance: device_name
@@ -911,7 +912,7 @@ item_structs:
             avm_data_type@instance: device_functions
             avm_data_cycle@instance: 0
 
-    aha_thermostat:
+    smarthome_thermostat:
         target_temperature:
             avm_data_type@instance: target_temperature
             avm_read_after_write@instance: 5
@@ -956,7 +957,7 @@ item_structs:
             avm_data_type@instance: device_lock
             type: bool
 
-    aha_temperature_sensor:
+    smarthome_temperature_sensor:
         current_temperature:
             avm_data_type@instance: current_temperature
             type: num
@@ -964,17 +965,17 @@ item_structs:
             avm_data_type@instance: temperature_offset
             type: num
 
-    aha_humidity_sensor:
+    smarthome_humidity_sensor:
         humidity:
             avm_data_type@instance: humidity
             type: num
 
-    aha_alert:
+    smarthome_alert:
         state:
             avm_data_type@instance: alert_state
             type: bool
 
-    aha_switch:
+    smarthome_switch:
         switch_state:
             avm_data_type@instance: switch_state
             type: bool
@@ -986,7 +987,7 @@ item_structs:
             type: bool
             enforce_updates: yes
 
-    aha_powermeter:
+    smarthome_powermeter:
         power:
             avm_data_type@instance: power
             type: num
@@ -997,7 +998,7 @@ item_structs:
             avm_data_type@instance: voltage
             type: num
 
-    aha_level:
+    smarthome_level:
         level:
             avm_data_type@instance: level
             type: num
@@ -1005,7 +1006,7 @@ item_structs:
             avm_data_type@instance: levelpercentage
             type: num
 
-    aha_blind:
+    smarthome_blind:
         blind_mode:
             avm_data_type@instance: blind_mode
             type: str
@@ -1013,12 +1014,12 @@ item_structs:
             avm_data_type@instance: endpositionsset
             type: bool
 
-    aha_on_off:
+    smarthome_on_off:
         on_off:
             avm_data_type@instance: simpleonoff
             type: bool
 
-    aha_button:
+    smarthome_button:
         battery_low:
             avm_data_type@instance: battery_low
             type: bool
@@ -1026,7 +1027,7 @@ item_structs:
             avm_data_type@instance: battery_level
             type: num
 
-    aha_color:
+    smarthome_color:
         color_mode:
             avm_data_type@instance: color_mode
             type: num
@@ -1054,6 +1055,43 @@ item_structs:
         colortemperature:
             avm_data_type@instance: colortemperature
             type: num
+
+    # deprecated names of the structs smarthome_*, kept for existing items
+    aha_general:
+        struct: avm.smarthome_general
+
+    aha_thermostat:
+        struct: avm.smarthome_thermostat
+
+    aha_temperature_sensor:
+        struct: avm.smarthome_temperature_sensor
+
+    aha_humidity_sensor:
+        struct: avm.smarthome_humidity_sensor
+
+    aha_alert:
+        struct: avm.smarthome_alert
+
+    aha_switch:
+        struct: avm.smarthome_switch
+
+    aha_powermeter:
+        struct: avm.smarthome_powermeter
+
+    aha_level:
+        struct: avm.smarthome_level
+
+    aha_blind:
+        struct: avm.smarthome_blind
+
+    aha_on_off:
+        struct: avm.smarthome_on_off
+
+    aha_button:
+        struct: avm.smarthome_button
+
+    aha_color:
+        struct: avm.smarthome_color
 
 #item_attribute_prefixes:
     # Definition of item attributes that only have a common prefix (enter 'item_attribute_prefixes: NONE' or ommit this section, if section should be empty)

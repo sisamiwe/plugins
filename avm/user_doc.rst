@@ -567,21 +567,24 @@ Fritz!Box // Fritz!Repeater mit TR-064
 
 
 Smarthome Geräte (bspw. FRITZ!DECT 100, FRITZ!DECT 200, FRITZ!DECT 210, FRITZ!DECT 300, FRITZ!DECT 440, FRITZ!DECT 500, Comet DECT)
-    - ``aha_general``  -  Allgemeine Informationen eines AVM HomeAutomation Devices (alle)
-    - ``aha_thermostat``  -  spezifische Informationen eines AVM HomeAutomation Thermostat Devices (thermostat)
-    - ``aha_temperature_sensor``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Temperatursensor (temperature_sensor)
-    - ``aha_humidity_sensor``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Feuchtigkeitssensor (bspw. FRITZ!DECT 440) (humidity_sensor)
-    - ``aha_alert``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Alarmfunktion (alarm)
-    - ``aha_switch``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Schalter (switch)
-    - ``aha_powermeter``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Strommessung (powermeter)
-    - ``aha_level``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Dimmfunktion oder Höhenverstellung (dimmable_device)
-    - ``aha_blind``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Blind / Rollo (blind)
-    - ``aha_on_off``  -  spezifische Informationen eines AVM HomeAutomation Devices mit An/Aus (on_off_device)
-    - ``aha_button``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Button (bspw. FRITZ!DECT 440) (button)
-    - ``aha_color``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Color (bspw. FRITZ!DECT 500) (color_device)
+    - ``smarthome_general``  -  Allgemeine Informationen eines AVM HomeAutomation Devices (alle)
+    - ``smarthome_thermostat``  -  spezifische Informationen eines AVM HomeAutomation Thermostat Devices (thermostat)
+    - ``smarthome_temperature_sensor``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Temperatursensor (temperature_sensor)
+    - ``smarthome_humidity_sensor``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Feuchtigkeitssensor (bspw. FRITZ!DECT 440) (humidity_sensor)
+    - ``smarthome_alert``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Alarmfunktion (alarm)
+    - ``smarthome_switch``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Schalter (switch)
+    - ``smarthome_powermeter``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Strommessung (powermeter)
+    - ``smarthome_level``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Dimmfunktion oder Höhenverstellung (dimmable_device)
+    - ``smarthome_blind``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Blind / Rollo (blind)
+    - ``smarthome_on_off``  -  spezifische Informationen eines AVM HomeAutomation Devices mit An/Aus (on_off_device)
+    - ``smarthome_button``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Button (bspw. FRITZ!DECT 440) (button)
+    - ``smarthome_color``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Color (bspw. FRITZ!DECT 500) (color_device)
 
-Die structs mit ``aha_`` im Namen können mit dem AHA-HTTP-Interface und der Smart Home REST API verwendet werden. Attribute, die es
-nur über die REST API gibt, sind darin nicht enthalten.
+Diese structs können mit dem AHA-HTTP-Interface und der Smart Home REST API verwendet werden. Attribute, die es nur über die
+REST API gibt, sind darin nicht enthalten.
+
+Bis Version 2.3 begannen die Namen mit ``aha_``, bspw. ``aha_switch`` statt ``smarthome_switch``. Die alten Namen sind veraltet,
+funktionieren aber weiterhin und liefern dieselben Items.
 
 Welche Funktionen Euer spezifisches Gerät unterstützt, könnt ihr im WebIF im Reiter "AVM Smarthome Devices" im "Device Details (dict)" unter "device_functions" sehen.
 
@@ -635,9 +638,9 @@ Item Beispiel mit Verwendung der structs ohne Instanz
                 type: foo
                 avm_ain: 'xxxxx xxxxxxx'
                 struct:
-                  - avm.aha_general
-                  - avm.aha_thermostat
-                  - avm.aha_temperature_sensor
+                  - avm.smarthome_general
+                  - avm.smarthome_thermostat
+                  - avm.smarthome_temperature_sensor
 
 
 Item Beispiel mit Verwendung der structs mit Instanz
@@ -653,10 +656,10 @@ Das Attribut ``instance`` wird an einem übergeordneten Item angegeben und gilt 
             type: foo
             avm_ain: 'xxxxx xxxxxxx'
             struct:
-              - avm.aha_general
-              - avm.aha_switch
-              - avm.aha_powermeter
-              - avm.aha_temperature_sensor
+              - avm.smarthome_general
+              - avm.smarthome_switch
+              - avm.smarthome_powermeter
+              - avm.smarthome_temperature_sensor
             temperature:
                 database: 'yes'
             power:
