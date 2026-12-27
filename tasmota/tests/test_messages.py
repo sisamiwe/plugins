@@ -54,6 +54,14 @@ class TestWifi(MessageTestBase):
         self.assertNotIn('wifi_signal', self.tasmota.tasmota_devices['dev1'])
 
 
+class TestEmptyMessage(MessageTestBase):
+    def test_empty_result_only_shows_the_device_online(self):
+        with self.assertNoLogs(self.tasmota.logger, 'ERROR'):
+            self.result({})
+
+        self.assertIs(True, self.value('dev1.online'))
+
+
 class TestRf(MessageTestBase):
     def test_received_rf_key_sets_its_item(self):
         self.result({'RfReceived': {'Sync': 10120, 'Low': 330, 'High': 980, 'Data': '3602B8', 'RfKey': 16}})
@@ -208,6 +216,41 @@ class TestEnergyChannels(MessageTestBase):
         self.assertEqual((17, 17), (self.value('dev1.watt'), self.value('dev1.watt_2')))
 
 
+class TestRfResults(MessageTestBase):
+    def rf(self) -> dict:
+        return self.tasmota.tasmota_devices['dev1']['rf']
+
+    def answer(self, payload: dict) -> None:
+        """Pass ``payload`` as answer of dev1 to a command."""
+        self.tasmota.on_mqtt_message('stat/dev1/RESULT', payload, 0, False)
+
+    def test_answers_to_send_commands_are_kept(self):
+        for payload, result in (({'RfCode': '#F06104'}, '#F06104'), ({'RfSend': 'Done'}, 'Done')):
+            with self.subTest(payload=payload):
+                self.answer(payload)
+
+                self.assertEqual(result, self.rf()['rf_send_result'])
+
+    def test_answers_about_a_key_name_the_key(self):
+        for payload, result in (
+            ({'RfKey3': 'Learned sent'}, 'RfKey3: Learned sent'),
+            ({'RfKey1': {'Sync': 10120, 'Data': '3602B8'}}, 'RfKey1: {"Sync": 10120, "Data": "3602B8"}'),
+        ):
+            with self.subTest(payload=payload):
+                self.answer(payload)
+
+                self.assertEqual(result, self.rf()['rfkey_result'])
+
+    def test_rf_columns_read_the_stored_values(self):
+        self.answer({'RfReceived': {'Data': '3602B8', 'RfKey': 'None'}})
+        self.answer({'RfCode': '#F06104'})
+        self.answer({'RfKey1': 'Default sent'})
+
+        page = Path(__file__).parent.parent / 'webif' / 'templates' / 'index.html'
+        columns = set(re.findall(r'rf_data\.(\w+)', page.read_text(encoding='utf-8')))
+        self.assertEqual(columns, set(self.rf()))
+
+
 class TestLights(MessageTestBase):
     def test_dimmer_and_white_0_are_set(self):
         for path in ('dev1.dimmer', 'dev1.white'):
@@ -293,13 +336,6 @@ class TestStatus0WithoutLog(MessageTestBase):
 
 
 class TestInfoMessages(MessageTestBase):
-    def test_info_messages_are_subscribed(self):
-        with mock.patch.object(self.tasmota, 'add_subscription') as subscribe:
-            self.tasmota.add_tasmota_subscriptions()
-
-        topics = {call.args[0] for call in subscribe.call_args_list}
-        self.assertLessEqual({'tele/+/INFO1', 'tele/+/INFO2', 'tele/+/INFO3'}, topics)
-
     def test_info2_sets_the_ip_address(self):
         self.tasmota.on_mqtt_info_message(
             'tele/dev1/INFO2', {'Info2': {'WebServerMode': 'Admin', 'IPAddress': '192.168.2.25'}}, 0, False
@@ -386,8 +422,22 @@ class TestOnlineStatus(MessageTestBase):
     def test_recently_seen_device_stays_online(self):
         self.assertTrue(self.online_after(timedelta(hours=-2), timedelta(seconds=10)))
 
+    def test_one_missing_telemetry_message_keeps_the_device_online(self):
+        self.assertTrue(self.online_after(timedelta(0), timedelta(seconds=2 * 300)))
+
     def test_silent_device_goes_offline(self):
-        self.assertFalse(self.online_after(timedelta(hours=2), timedelta(seconds=400)))
+        self.assertFalse(self.online_after(timedelta(hours=2), timedelta(seconds=2 * 300 + 60)))
+
+    def test_device_sending_again_is_online_until_it_is_silent_again(self):
+        self.online_after(timedelta(0), timedelta(seconds=700))
+        self.state({'Uptime': '0T00:10:00'})
+        self.assertIs(True, self.tasmota.tasmota_devices['dev1']['online'])
+
+        later = self.tasmota.shtime.now() + timedelta(seconds=700)
+        with mock.patch.object(self.tasmota.shtime, 'now', return_value=later):
+            self.tasmota.check_online_status()
+
+        self.assertIs(False, self.value('dev1.online'))
 
 
 class TestSetOption(MessageTestBase):
@@ -404,6 +454,15 @@ class TestSetOption(MessageTestBase):
             self.result({option: value})
 
         self.assertEqual('set', self.tasmota.tasmota_devices['dev1']['zigbee']['status'])
+
+
+class TestSubscriptions(MessageTestBase):
+    def test_all_topics_are_subscribed_from_the_start(self):
+        expected = {f'tele/+/{detail}' for detail in ('LWT', 'STATE', 'SENSOR', 'RESULT', 'INFO1', 'INFO2', 'INFO3')}
+        expected |= {f'stat/+/{detail}' for detail in ('STATUS0', 'RESULT', 'POWER', 'POWER1', 'POWER2', 'POWER3')}
+        expected |= {'stat/+/POWER4', 'tasmota/discovery/#'}
+
+        self.assertEqual(expected, set(self.tasmota._subscribed_topics))
 
 
 class TestStop(MessageTestBase):

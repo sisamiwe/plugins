@@ -22,6 +22,8 @@
 #########################################################################
 
 from __future__ import annotations
+import json
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -122,16 +124,14 @@ class Tasmota(MqttPlugin):
 
         # get the parameters for the plugin (as defined in metadata plugin.yaml):
         self.telemetry_period = self.get_parameter_value('telemetry_period')
-        self.full_topic = self.get_parameter_value('full_topic').lower()
+        self.full_topic = self._valid_full_topic(self.get_parameter_value('full_topic'))
+        self._topic_pattern = re.compile(
+            re.escape(self.full_topic).replace('%prefix%', '(?P<prefix>[^/]+)').replace('%topic%', '(?P<topic>[^/]+)')
+            + '(?P<detail>[^/]+)'
+        )
         self.invalidate_on_disconnect = bool(self.get_parameter_value('invalidate_on_disconnect'))
         self.invalidate_on_timeout = bool(self.get_parameter_value('invalidate_on_timeout'))
         self.invalidate_timeout_factor = float(self.get_parameter_value('invalidate_timeout_factor') or 2.0)
-
-        # crate full_topic
-        if self.full_topic.find('%prefix%') == -1 or self.full_topic.find('%topic%') == -1:
-            self.full_topic = '%prefix%/%topic%/'
-        if self.full_topic[-1] != '/':
-            self.full_topic += '/'
 
         # Define properties
         self.tasmota_devices = {}  # to hold tasmota device information for web interface
@@ -152,6 +152,8 @@ class Tasmota(MqttPlugin):
         self.add_tasmota_subscription('stat', '+', 'STATUS0', 'dict', callback=self.on_mqtt_status0_message)
         # Add subscription to get device actions result
         self.add_tasmota_subscription('stat', '+', 'RESULT', 'dict', callback=self.on_mqtt_message)
+        # Add subscriptions for regular/cyclic messages
+        self._add_telemetry_subscriptions()
 
         # Init WebIF
         self.init_webinterface(WebInterface)
@@ -169,9 +171,6 @@ class Tasmota(MqttPlugin):
         dt = self.shtime.add_seconds(self.shtime.now(), self.telemetry_period - 3)
         self.scheduler_add('check_online_status', self.check_online_status, cycle=self.telemetry_period, next=dt)
 
-        self.logger.debug("Scheduler: 'add_tasmota_subscriptions' created")
-        self.scheduler_add('add_tasmota_subscriptions', self.add_tasmota_subscriptions, cron='init+20')
-
         self.alive = True
 
     def stop(self):
@@ -181,7 +180,6 @@ class Tasmota(MqttPlugin):
         self.alive = False
         self.logger.debug('Stop method called')
         self.scheduler_remove('check_online_status')
-        self.scheduler_remove('add_tasmota_subscriptions')
 
         # stop subscription to all topics
         self.stop_subscriptions()
@@ -254,17 +252,16 @@ class Tasmota(MqttPlugin):
                 )
                 tasmota_zb_attr = tasmota_zb_attr.lower()
 
-                # check if zigbee device short name has been used without parentheses; if so this will be normally parsed to a number and therefore mismatch with definition
+                # a short address without quotes (0x0A22) is read as a number
                 try:
                     tasmota_zb_device = int(tasmota_zb_device)
                 except ValueError:
                     pass
                 else:
                     self.logger.warning(
-                        f"Probably for item {item.property.path} the device short name as been used for attribute 'tasmota_zb_device'. Trying to make that work but it will cause exceptions. To prevent this, the short name need to be defined as string by using parentheses"
+                        f"Item {item.property.path}: 'tasmota_zb_device' is a number, it is used as short address 0x{tasmota_zb_device:04X}. Put the short address in quotes to avoid this warning."
                     )
-                    tasmota_zb_device = str(hex(tasmota_zb_device))
-                    tasmota_zb_device = tasmota_zb_device[0:2] + tasmota_zb_device[2 : len(tasmota_zb_device)].upper()
+                    tasmota_zb_device = f'0x{tasmota_zb_device:04X}'
 
                 # define item_config
                 item_mapping = f'{tasmota_topic}.{tasmota_zb_device}.{tasmota_zb_attr}'
@@ -390,7 +387,7 @@ class Tasmota(MqttPlugin):
                     # 'attribute':      (detail,         data_type, bool_values,   min_value, max_value)
                     'relay': ('Power', bool, ['OFF', 'ON'], None, None),
                     'hsb': ('HsbColor', list, None, None, None),
-                    'white': ('White', int, None, 0, 120),
+                    'white': ('White', int, None, 0, 100),
                     'dimmer': ('Dimmer', int, None, 0, 100),
                     'ct': ('CT', int, None, 153, 500),
                     'rf_send': ('Backlog', dict, None, None, None),
@@ -633,7 +630,7 @@ class Tasmota(MqttPlugin):
                     # start device interview
                     self._interview_device(tasmota_topic)
 
-                    if payload['ft'] != self.full_topic:
+                    if payload.get('ft', '').rstrip('/') != self.full_topic.rstrip('/'):
                         self.logger.warning(
                             f'Device {device_name} discovered, but FullTopic of device does not match plugin setting!'
                         )
@@ -701,16 +698,12 @@ class Tasmota(MqttPlugin):
 
         try:
             self.logger.dbgmed(f'topic {topic} = {payload}')
-            self._handle_retained_message(topic, retain)
 
-            try:
-                (topic_type, tasmota_topic, info_topic) = topic.split('/')
-                self.logger.debug(
-                    f'topic_type={topic_type}, tasmota_topic={tasmota_topic}, info_topic={info_topic}, payload={payload}'
-                )
-            except ValueError:
-                self.logger.error(f'received topic {topic} is not in correct format.')
+            parts = self._split_topic(topic, payload)
+            if parts is None:
                 return
+            tasmota_topic, info_topic = parts
+            self._handle_retained_message(topic, retain)
 
             self.logger.debug(f'Received LWT Message for {tasmota_topic} with value={payload} and retain={retain}')
             if payload:
@@ -788,16 +781,12 @@ class Tasmota(MqttPlugin):
 
         try:
             self.logger.dbgmed(f'topic {topic} = {payload}')
-            self._handle_retained_message(topic, retain)
 
-            try:
-                (topic_type, tasmota_topic, info_topic) = topic.split('/')
-                self.logger.debug(
-                    f'topic_type={topic_type}, tasmota_topic={tasmota_topic}, info_topic={info_topic}, payload={payload}'
-                )
-            except ValueError:
-                self.logger.error(f'received topic {topic} is not in correct format.')
+            parts = self._split_topic(topic, payload)
+            if parts is None:
                 return
+            tasmota_topic, info_topic = parts
+            self._handle_retained_message(topic, retain)
 
             if not isinstance(payload, dict):
                 self.logger.debug('Payload not of type dict. Message will be discarded.')
@@ -914,16 +903,12 @@ class Tasmota(MqttPlugin):
 
         try:
             self.logger.dbgmed(f'topic {topic} = {payload}')
-            self._handle_retained_message(topic, retain)
 
-            try:
-                (topic_type, tasmota_topic, info_topic) = topic.split('/')
-                self.logger.debug(
-                    f'topic_type={topic_type}, tasmota_topic={tasmota_topic}, info_topic={info_topic}, payload={payload}'
-                )
-            except ValueError:
-                self.logger.error(f'received topic {topic} is not in correct format.')
+            parts = self._split_topic(topic, payload)
+            if parts is None:
                 return
+            tasmota_topic, info_topic = parts
+            self._handle_retained_message(topic, retain)
 
             if not isinstance(payload, dict):
                 self.logger.debug('Payload not of type dict. Message will be discarded.')
@@ -977,16 +962,12 @@ class Tasmota(MqttPlugin):
 
         try:
             self.logger.dbgmed(f'topic {topic} = {payload}')
-            self._handle_retained_message(topic, retain)
 
-            try:
-                (topic_type, tasmota_topic, info_topic) = topic.split('/')
-                self.logger.debug(
-                    f'topic_type={topic_type}, tasmota_topic={tasmota_topic}, info_topic={info_topic}, payload={payload}'
-                )
-            except ValueError:
-                self.logger.error(f'received topic {topic} is not in correct format.')
+            parts = self._split_topic(topic, payload)
+            if parts is None:
                 return
+            tasmota_topic, info_topic = parts
+            self._handle_retained_message(topic, retain)
 
             if not isinstance(payload, dict):
                 self.logger.debug('Payload not of type dict. Message will be discarded.')
@@ -1025,8 +1006,13 @@ class Tasmota(MqttPlugin):
                     self.logger.debug('Received Message decoded as RF message.')
                     self._handle_rf(tasmota_topic, info_topic, payload['RfReceived'])
 
+                # Handling of the answers to RF commands
+                elif any(key in ('RfCode', 'RfSend') or key.startswith('RfKey') for key in payload):
+                    self.logger.debug('Received Message decoded as answer to an RF command.')
+                    self._handle_rf_answer(tasmota_topic, payload)
+
                 # Handling of Setting messages
-                elif next(iter(payload)).startswith('SetOption'):
+                elif next(iter(payload), '').startswith('SetOption'):
                     # elif any(item.startswith("SetOption") for item in payload.keys()):
                     self.logger.debug('Received Message decoded as Tasmota Setting message.')
                     self._handle_setting(tasmota_topic, payload)
@@ -1075,7 +1061,8 @@ class Tasmota(MqttPlugin):
             # setting new online-timeout
             self._mark_device_seen(tasmota_topic)
 
-            # setting online_item to True
+            # the device is online again after a timeout
+            self.tasmota_devices[tasmota_topic]['online'] = True
             self._set_item_value(tasmota_topic, 'online', True, info_topic)
 
         except Exception as e:
@@ -1095,16 +1082,12 @@ class Tasmota(MqttPlugin):
 
         try:
             self.logger.dbgmed(f'topic {topic} = {payload}')
-            self._handle_retained_message(topic, retain)
 
-            try:
-                (topic_type, tasmota_topic, info_topic) = topic.split('/')
-                self.logger.debug(
-                    f'topic_type={topic_type}, tasmota_topic={tasmota_topic}, info_topic={info_topic}, payload={payload}'
-                )
-            except ValueError:
-                self.logger.error(f'received topic {topic} is not in correct format.')
+            parts = self._split_topic(topic, payload)
+            if parts is None:
                 return
+            tasmota_topic, info_topic = parts
+            self._handle_retained_message(topic, retain)
 
             device = self.tasmota_devices.get(tasmota_topic)
             if not device:
@@ -1466,6 +1449,21 @@ class Tasmota(MqttPlugin):
         self._set_item_value(device, 'rf_key_recv', rf_key, function)
         self._set_item_value(device, f'rf_key.{rf_key}', True, function)
 
+    def _handle_rf_answer(self, device: str, payload: dict) -> None:
+        """
+        Keeps the answer to an RF command for the web interface
+
+        :param device:          Device which answered
+        :param payload:         MQTT message payload, e.g. {'RfCode': '#F06104'} or {'RfKey1': 'Default sent'}
+
+        """
+        for key, value in payload.items():
+            text = value if isinstance(value, str) else json.dumps(value)
+            if key in ('RfCode', 'RfSend'):
+                self.tasmota_devices[device]['rf']['rf_send_result'] = text
+            elif key.startswith('RfKey'):
+                self.tasmota_devices[device]['rf']['rfkey_result'] = f'{key}: {text}'
+
     def _handle_zbconfig(self, device: str, payload: dict) -> None:
         """
         Extracts ZigBee Config information out of payload and updates plugin dict
@@ -1626,9 +1624,43 @@ class Tasmota(MqttPlugin):
     #   MQTT Settings & Config
     ############################################################
 
-    def add_tasmota_subscriptions(self):
-        self.logger.info('Further tasmota_subscriptions for regular/cyclic messages will be added')
+    def _valid_full_topic(self, full_topic: str) -> str:
+        """
+        Return ``full_topic`` with lowercase placeholders and a trailing slash
 
+        The rest is kept as it is, MQTT topics are case-sensitive.
+
+        :param full_topic: value of the plugin parameter
+        :return:           full topic, the default if ``full_topic`` is not usable
+        """
+        valid = re.sub('%(prefix|topic)%', lambda placeholder: placeholder.group().lower(), full_topic, flags=re.I)
+        fixed_part = valid.replace('%prefix%', '', 1).replace('%topic%', '', 1)
+        if '%' in fixed_part or '%prefix%' not in valid or '%topic%' not in valid:
+            self.logger.warning(
+                f"full_topic '{full_topic}' is not usable, it needs %prefix% and %topic% once each and no other placeholder. Using '%prefix%/%topic%/'."
+            )
+            return '%prefix%/%topic%/'
+        return valid if valid.endswith('/') else f'{valid}/'
+
+    def _split_topic(self, topic: str, payload) -> tuple[str, str] | None:
+        """
+        Split the topic of a received message according to ``full_topic``
+
+        :param topic:   MQTT topic
+        :param payload: MQTT message payload, for the log only
+        :return:        tasmota topic of the device and detail (e.g. STATE), None for a topic of something else
+        """
+        match = self._topic_pattern.fullmatch(topic)
+        if not match:
+            self.logger.debug(f"Topic {topic} does not match full_topic '{self.full_topic}', message ignored.")
+            return None
+        self.logger.debug(
+            f'topic_type={match["prefix"]}, tasmota_topic={match["topic"]}, info_topic={match["detail"]}, payload={payload}'
+        )
+        return match['topic'], match['detail']
+
+    def _add_telemetry_subscriptions(self) -> None:
+        """Add the subscriptions for the messages a device sends on its own."""
         for detail in ('STATE', 'SENSOR', 'RESULT'):
             self.add_tasmota_subscription('tele', '+', detail, 'dict', callback=self.on_mqtt_message)
 
@@ -1681,7 +1713,7 @@ class Tasmota(MqttPlugin):
         build the topic in Tasmota style and add the subscription to mqtt
 
         :param prefix:          prefix of topic to subscribe to
-        :param topic:           unique part of topic to subscribe to
+        :param topic:           unique part of topic to subscribe to, '+' for all devices
         :param detail:          detail of topic to subscribe to
         :param payload_type:    payload type of the topic (for this subscription to the topic)
         :param bool_values:     bool values (for this subscription to the topic)
@@ -1690,7 +1722,11 @@ class Tasmota(MqttPlugin):
 
         """
 
-        tpc = self.full_topic.replace('%prefix%', prefix)
+        full_topic = self.full_topic
+        if topic == '+':
+            # a wildcard takes a whole level: tasmota_%topic% needs + and not tasmota_+
+            full_topic = re.sub('[^/]*%topic%[^/]*', '%topic%', full_topic)
+        tpc = full_topic.replace('%prefix%', prefix)
         tpc = tpc.replace('%topic%', topic)
         tpc += detail
         self.add_subscription(tpc, payload_type, bool_values=bool_values, callback=callback)
@@ -1850,9 +1886,8 @@ class Tasmota(MqttPlugin):
         """Record that ``tasmota_topic`` just sent a message and renew its online-timeout."""
         now = self.shtime.now().replace(tzinfo=None)
         self.tasmota_devices[tasmota_topic]['last_seen'] = now
-        self.tasmota_devices[tasmota_topic]['online_timeout'] = self.shtime.add_seconds(
-            self.shtime.now(), self.telemetry_period + 5
-        ).replace(tzinfo=None)
+        # one telemetry message may get lost; a device leaving the broker is reported by its LWT
+        self.tasmota_devices[tasmota_topic]['online_timeout'] = now + timedelta(seconds=2 * self.telemetry_period + 5)
 
     def _invalidate_device_items(self, tasmota_topic: str, source: str, on_timeout: bool = False) -> None:
         """
