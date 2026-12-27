@@ -298,6 +298,32 @@ item_attributes:
             - statistics_voltage                        # ro   list 
             - statistics_power                          # ro   list 
             - statistics_energy                         # ro   list 
+            - unit_type                                 # ro   str  
+            - update_available                          # ro   bool 
+              # smarthome-hkr Attributes
+            - thermostat_state                          # ro   str  
+            - adaptive_heating_active                   # ro   bool 
+            - next_change_time                          # ro   num  
+            - next_change_temperature                   # ro   num  
+              # smarthome-powermeter Attributes
+            - current                                   # ro   num  
+              # smarthome-switch Attributes
+            - outlet_state                              # ro   str  
+              # smarthome-powermeter Attributes
+            - smartmeter_state                          # ro   str  
+              # smarthome-illuminance Attributes
+            - illuminance                               # ro   num  
+              # smarthome-alarm Attributes
+            - alert_type                                # ro   str  
+            - last_alert_time                           # ro   num  
+              # smarthome-button Attributes
+            - last_button_time                          # ro   num  
+              # smarthome-blind Attributes
+            - blind_action                              # rw   str  
+              # smarthome-template Attributes
+            - template_apply                            # wo   bool 
+              # smarthome-trigger Attributes
+            - trigger_enabled                           # rw   bool 
         valid_list_description:
         # NOTE: valid_list_description is automatically created by using item_attributes_master.py
             # tr064 Attributes
@@ -405,7 +431,7 @@ item_attributes:
             - siehe "fw_version"
             # smarthome Attributes
               # smarthome-device Attributes
-            - Geräte -ID
+            - Geräte-ID
             - Hersteller
             - Produktname
             - Firmware Version
@@ -478,6 +504,32 @@ item_attributes:
             - Wertestatistik für Spannung
             - Wertestatistik für Leistung
             - Wertestatistik für Energie
+            - Art der Einheit, z.B. avmPlugSocket, avmThermostat oder windowOpenCloseDetector
+            - Update der Firmware des Gerätes verfügbar
+              # smarthome-hkr Attributes
+            - Zustand des Heizkörperreglers, z.B. noError, noAdapt oder valveInstall; siehe auch "errorcode"
+            - adaptive Heizregelung heizt aktuell vor einem Schaltpunkt auf
+            - Zeitpunkt der nächsten Temperaturänderung als Unix-Timestamp, 0 bei unbekannt
+            - Soll-Temperatur nach der nächsten Temperaturänderung; 126.5 = aus, 127 = an
+              # smarthome-powermeter Attributes
+            - Stromstärke in A
+              # smarthome-switch Attributes
+            - 'Zustand der Steckdose: valid, overcurrent oder relayStuck'
+              # smarthome-powermeter Attributes
+            - Meldungen des Stromzähler-Sensors mit Komma getrennt, z.B. noData oder scatteredLight; leer, wenn keine vorliegt
+              # smarthome-illuminance Attributes
+            - Beleuchtungsstärke in Lux
+              # smarthome-alarm Attributes
+            - Art des Alarms, mehrere mit Komma getrennt, z.B. open, closed, smoke, motion oder none
+            - Zeitpunkt des letzten Alarms als Unix-Timestamp, 0 bei unbekannt
+              # smarthome-button Attributes
+            - Zeitpunkt des letzten Tastendrucks als Unix-Timestamp
+              # smarthome-blind Attributes
+            - 'Rollladen fahren: open, close oder stop; liefert die zuletzt gemeldete Aktion'
+              # smarthome-template Attributes
+            - Vorlage oder Szenario mit True anwenden; "avm_ain" ist die Kennung der Vorlage (tmp...)
+              # smarthome-trigger Attributes
+            - Routine aktivieren oder deaktivieren; "avm_ain" ist die Kennung der Routine (trg...)
     avm_incoming_allowed:
         type: str
         mandatory: false

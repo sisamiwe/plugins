@@ -10,7 +10,13 @@ from unittest import mock
 import requests
 
 from plugins.avm import AVM, FritzBoxConnector, FritzHome, FritzHomeRest
-from plugins.avm.item_attributes import SMARTHOME_ATTRIBUTES, SMARTHOME_REST_ATTRIBUTES
+from plugins.avm.item_attributes import (
+    SMARTHOME_ATTRIBUTES,
+    SMARTHOME_REST_ATTRIBUTES,
+    SMARTHOME_REST_ONLY_ATTRIBUTES,
+    SMARTHOME_RW_ATTRIBUTES,
+    SMARTHOME_WO_ATTRIBUTES,
+)
 
 SOCKET = '11630 0015376'
 THERMOSTAT = '09995 1015710'
@@ -18,6 +24,9 @@ LAMP = '13077 0137031-1'
 BLIND = '11934 0368330-1'
 CONTACT = '15282 0032932-1'
 GROUP = 'grp9D4BAB-3F83ED4FC'
+METER = '11657 0999999'
+SCENARIO = 'tmp9D4BAB-3F42B5C29'
+TRIGGER = 'trg9D4BAB-3FC9C824E'
 
 
 def create_unit(ain, name, interfaces, **properties):
@@ -42,6 +51,7 @@ OVERVIEW = {
             'firmwareVersion': '04.27',
             'isConnected': True,
             'batteryState': 'unknown',
+            'isUpdateAvailable': True,
         },
         {
             'UID': THERMOSTAT,
@@ -70,6 +80,7 @@ OVERVIEW = {
                 },
                 'temperatureInterface': {'celsius': 31},
             },
+            unitType='avmPlugSocket',
             deviceUid=SOCKET,
             parentUid=SOCKET,
         ),
@@ -82,6 +93,12 @@ OVERVIEW = {
                     'comfortTemperature': {'celsius': 21.5, 'mode': 'temperature'},
                     'reducedTemperature': {'celsius': 16, 'mode': 'temperature'},
                     'setPointTemperature': {'mode': 'off'},
+                    'thermostatState': 'valveInstall',
+                    'isAdaptiveActive': True,
+                    'nextChange': {
+                        'changeTime': 1712614500,
+                        'temperatureChange': {'celsius': 16.5, 'mode': 'temperature'},
+                    },
                     'isHolidayActive': False,
                     'isSummertimeActive': True,
                     'isLockedDeviceLocal': False,
@@ -116,7 +133,7 @@ OVERVIEW = {
                 'alertInterface': {'lastAlertTime': 0, 'alert': ['none']},
             },
         ),
-        create_unit(CONTACT, 'Fensterkontakt', {'alertInterface': {'alerts': ['open']}}),
+        create_unit(CONTACT, 'Fensterkontakt', {'alertInterface': {'alerts': ['open'], 'lastAlertTime': 1740392572}}),
         create_unit(
             GROUP,
             'Gruppe_HKRs',
@@ -124,7 +141,26 @@ OVERVIEW = {
             isGroupUnit=True,
             parentUid=GROUP,
         ),
+        create_unit(
+            METER,
+            'Sensoren',
+            {
+                'smartmeterInterface': {'smartmeterState': ['reducedResolution', 'scatteredLight']},
+                'illuminanceInterface': {'lux': 320},
+                'buttonInterface': {'lastEventTime': 1740392000},
+            },
+        ),
     ],
+    'templates': [
+        {
+            'name': 'Nach Hause kommen',
+            'ain': SCENARIO,
+            'scenario': {'templateUids': ['tmp9D4BAB-3F42B5C15'], 'type': 'coming', 'icons': []},
+            'applyType': ['subTemplates'],
+            'UID': SCENARIO,
+        }
+    ],
+    'triggers': [{'ain': TRIGGER, 'enabled': True, 'name': 'Heating on', 'UID': TRIGGER}],
 }
 
 
@@ -234,11 +270,20 @@ class TestValues(RestTestCase):
             summer_active=True,
             lock=True,
             device_lock=False,
+            errorcode=5,
         )
 
     def test_target_temperature_on(self):
         self.get_unit(THERMOSTAT)['interfaces']['thermostatInterface']['setPointTemperature'] = {'mode': 'on'}
         self.assert_values(THERMOSTAT, target_temperature=127.0)
+
+    def test_thermostat_without_error(self):
+        self.get_unit(THERMOSTAT)['interfaces']['thermostatInterface']['thermostatState'] = 'noError'
+        self.assert_values(THERMOSTAT, errorcode=0)
+        # unknown state delivers no value, so the AHA-HTTP Interface is used
+        self.get_unit(THERMOSTAT)['interfaces']['thermostatInterface']['thermostatState'] = 'new state'
+        self.home.update_devices()
+        self.assertNotIn('errorcode', self.home._rest_values[THERMOSTAT])
 
     def test_lamp_switched_off_has_level_zero(self):
         self.assert_values(
@@ -294,8 +339,58 @@ class TestValues(RestTestCase):
         delivered = set().union(*self.home._rest_values.values())
         self.assertEqual(
             delivered & set(SMARTHOME_ATTRIBUTES),
-            {self.home._get_value_name(avm_data_type) for avm_data_type in SMARTHOME_REST_ATTRIBUTES},
+            # a template can be applied, but has no value
+            {self.home._get_value_name(avm_data_type) for avm_data_type in SMARTHOME_REST_ATTRIBUTES}
+            - {'template_apply'},
         )
+
+    def test_values_of_rest_api_only(self):
+        for ain, expected in (
+            (
+                SOCKET,
+                {'update_available': True, 'unit_type': 'avmPlugSocket', 'current': 0.12, 'outlet_state': 'valid'},
+            ),
+            (
+                THERMOSTAT,
+                {
+                    'thermostat_state': 'valveInstall',
+                    'adaptive_heating_active': True,
+                    'next_change_time': 1712614500,
+                    'next_change_temperature': 16.5,
+                },
+            ),
+            (CONTACT, {'alert_type': 'open', 'last_alert_time': 1740392572}),
+            (BLIND, {'blind_action': 'stop', 'alert_type': 'none'}),
+            (
+                METER,
+                {
+                    'smartmeter_state': 'reducedResolution, scatteredLight',
+                    'illuminance': 320,
+                    'last_button_time': 1740392000,
+                },
+            ),
+            (TRIGGER, {'trigger_enabled': True}),
+        ):
+            self.items = [Item(avm_data_type, ain) for avm_data_type in expected]
+            self.home.cyclic_item_update()
+            with self.subTest(ain=ain):
+                self.assertEqual(
+                    {item.config['avm_data_type']: item.writes for item in self.items},
+                    {avm_data_type: [value] for avm_data_type, value in expected.items()},
+                )
+
+    def test_outlet_state_is_reported_in_case_of_error(self):
+        on_off = self.get_unit(SOCKET)['interfaces']['onOffInterface']
+        del on_off['active']
+        on_off.update({'state': 'unknown', 'outletState': 'overcurrent'})
+        self.home.update_devices()
+        self.assertEqual(self.home._get_item_value(SOCKET, 'outlet_state'), 'overcurrent')
+
+    def test_templates_and_triggers_are_no_devices(self):
+        self.home.update_devices()
+        self.assertEqual(list(self.home.rest_templates), [SCENARIO])
+        self.assertEqual(list(self.home.rest_triggers), [TRIGGER])
+        self.assertFalse({SCENARIO, TRIGGER} & set(self.home.get_devices_as_dict()))
 
 
 class TestAhaInterfaceInAddition(RestTestCase):
@@ -315,6 +410,7 @@ class TestAhaInterfaceInAddition(RestTestCase):
 
     def test_not_needed_for_values_of_rest_api(self):
         self.items = [Item('power', SOCKET), Item('set_level', LAMP), Item('statistics_temp', SOCKET)]
+        self.items += [Item('illuminance', SOCKET), Item('template_apply', SCENARIO), Item('trigger_enabled', TRIGGER)]
         self.home.update_devices()
         self.aha.assert_not_called()
         self.assertEqual(self.home.get_item_source(self.items[0]), 'REST')
@@ -382,6 +478,14 @@ class TestAvailability(RestTestCase):
         self.home.connector.session.request.side_effect = self.answer
         self.home.update_devices()
         self.assertTrue(self.home.rest_active)
+
+    def test_values_of_rest_api_only_are_not_repeated_after_error(self):
+        self.items = [Item('current', SOCKET)]
+        self.home.cyclic_item_update()
+        self.items[0].config['next_update'] = 0
+        self.home.connector.session.request.side_effect = requests.exceptions.ConnectionError
+        self.home.cyclic_item_update()
+        self.assertEqual(self.items[0].writes, [0.12])
 
     def test_expired_sid_is_renewed_once(self):
         sids = []
@@ -459,6 +563,42 @@ class TestCommands(RestTestCase):
             getattr(self.home, f'set_blind_{command}')(BLIND)
             self.assertEqual(self.get_interfaces_sent(), {'blindInterface': {'blindAction': action}})
 
+    def test_blind_by_item(self):
+        self.home.handle_updated_item(Item('blind_action', BLIND, 'Open'), 'blind_action', 0)
+        self.assertEqual(self.get_interfaces_sent(), {'blindInterface': {'blindAction': 'moveUp'}})
+        self.sent.clear()
+        with self.assertLogs(self.home.logger, 'WARNING'):
+            self.home.handle_updated_item(Item('blind_action', BLIND, 'up'), 'blind_action', 0)
+        self.assertFalse([entry for entry in self.sent if entry[0] == 'PUT'])
+
+    def test_template_and_trigger_by_item(self):
+        self.sent.clear()
+        # there is no value to be read after applying a template
+        self.home.handle_updated_item(Item('template_apply', SCENARIO, True), 'template_apply', 5)
+        self.home.handle_updated_item(Item('template_apply', SCENARIO, False), 'template_apply', 0)
+        self.home.handle_updated_item(Item('trigger_enabled', TRIGGER, False), 'trigger_enabled', 0)
+        url = 'https://fritz.box/api/v0/smarthome/overview'
+        self.assertEqual(
+            [entry for entry in self.sent if entry[0] != 'GET'],
+            [
+                ('POST', f'{url}/templates/{SCENARIO}', {'triggerEvent': True}),
+                ('PUT', f'{url}/triggers/{TRIGGER}', {'enabled': False}),
+            ],
+        )
+
+    def test_unknown_template_and_trigger(self):
+        self.sent.clear()
+        with self.assertLogs(self.home.logger, 'WARNING') as logs:
+            self.assertFalse(self.home.apply_rest_template('tmp1'))
+            self.assertFalse(self.home.set_trigger_enabled('trg1', True))
+        self.assertEqual(len(logs.output), 2)
+        self.assertEqual(self.sent, [])
+
+    def test_all_writeable_attributes_have_a_command(self):
+        commands = self.home._get_commands(None)
+        for avm_data_type in SMARTHOME_RW_ATTRIBUTES + SMARTHOME_WO_ATTRIBUTES:
+            self.assertIn(avm_data_type.removeprefix('set_'), commands)
+
     def test_color(self):
         self.assertTrue(self.home.set_color(LAMP, [120, 160], mapped=False))
         self.assertEqual(
@@ -504,6 +644,31 @@ class TestActivation(unittest.TestCase):
                     mock.patch('plugins.avm.FritzBoxConnector'),
                 ):
                     self.assertIs(type(AVM(None).fritz_home), expected)
+
+
+class TestParseItem(unittest.TestCase):
+    def test_attributes_of_rest_api_only_need_the_parameter(self):
+        for rest_enabled in (True, False):
+            plugin = object.__new__(AVM)
+            plugin.logger = logging.getLogger(__name__)
+            plugin._cycle = 60
+            plugin.monitoring_service = None
+            plugin.fritz_home = SimpleNamespace(rest_enabled=rest_enabled)
+            plugin.add_item = mock.Mock()
+            plugin.has_iattr = lambda conf, attribute: attribute in conf
+            plugin.get_iattr_value = lambda conf, attribute: conf.get(attribute)
+            for avm_data_type in SMARTHOME_REST_ONLY_ATTRIBUTES:
+                plugin.add_item.reset_mock()
+                item = SimpleNamespace(
+                    conf={'avm_data_type': avm_data_type, 'avm_ain': SOCKET},
+                    property=SimpleNamespace(path='test.item'),
+                    _is_top_of_item_tree=lambda: True,
+                )
+                with self.subTest(rest_enabled=rest_enabled, avm_data_type=avm_data_type):
+                    result = plugin.parse_item(item)
+                    self.assertEqual(plugin.add_item.called, rest_enabled)
+                    writeable = avm_data_type in SMARTHOME_RW_ATTRIBUTES + SMARTHOME_WO_ATTRIBUTES
+                    self.assertEqual(result is not None, rest_enabled and writeable)
 
 
 class TestAhaCommands(unittest.TestCase):

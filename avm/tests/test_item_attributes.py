@@ -53,6 +53,17 @@ class TestItemAttributes(unittest.TestCase):
         self.assertEqual(item_attributes.TR064_ATTRIBUTES, master.get_attrs(['tr064']))
         self.assertEqual(item_attributes.SMARTHOME_ATTRIBUTES, master.get_attrs(['smarthome']))
 
+    def test_api_of_smarthome_attributes(self):
+        for avm_data_type, properties in master.AVM_DATA_TYPES['smarthome'].items():
+            with self.subTest(avm_data_type=avm_data_type):
+                self.assertIn(properties['api'], (['AHA'], ['REST'], ['AHA', 'REST']))
+                self.assertEqual(
+                    avm_data_type in item_attributes.SMARTHOME_REST_ATTRIBUTES, 'REST' in properties['api']
+                )
+                self.assertEqual(
+                    avm_data_type in item_attributes.SMARTHOME_REST_ONLY_ATTRIBUTES, properties['api'] == ['REST']
+                )
+
 
 if __name__ == '__main__':
     unittest.main()

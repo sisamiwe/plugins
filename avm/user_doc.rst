@@ -66,7 +66,30 @@ Attribute ``avm_data_type`` und ``avm_ain`` wie beim AHA-HTTP-Interface verwende
   Abfrage ab, erfolgt der nächste Versuch nach 10 Minuten.
 - Die REST API kennt Helligkeit und Höhe nur in Prozent. ``level`` (0-255) wird umgerechnet und kann daher nach dem Setzen
   geringfügig vom gesetzten Wert abweichen.
+- Vorlagen und Szenarien werden mit ``template_apply``, Routinen mit ``trigger_enabled`` gesteuert. Als ``avm_ain`` wird die
+  Kennung (UID) angegeben, die im WebIF im Reiter "AVM Smarthome Devices" steht. Damit eine Vorlage mehrmals nacheinander
+  angewendet werden kann, benötigt das Item ``enforce_updates: true`` oder ``autotimer``.
 - Der angemeldete Benutzer benötigt auf der FRITZ!Box die Berechtigung "Smart Home".
+
+Beispiel:
+
+.. code-block:: yaml
+
+    smarthome:
+        rollo:
+            type: str
+            avm_data_type: blind_action
+            avm_ain: 11934 0368330-1
+            enforce_updates: true
+        nach_hause_kommen:
+            type: bool
+            avm_data_type: template_apply
+            avm_ain: tmp9D4BAB-3F42B5C29
+            enforce_updates: true
+        routine_heizung:
+            type: bool
+            avm_data_type: trigger_enabled
+            avm_ain: trg9D4BAB-3FC9C824E
 
 Im WebIF wird angezeigt, ob die REST API aktiv ist und über welche Schnittstelle der Wert eines Items kommt.
 
@@ -292,133 +315,165 @@ TR064-Interface
 Smarthome-Interface
 -------------------
 
-Mit "REST: ja" gekennzeichnete Attribute werden bei aktiviertem Parameter "avm_open_api" über die Smart Home REST API gelesen und geschrieben, alle anderen weiterhin über das AHA-HTTP-Interface.
+"API" gibt an, über welche Schnittstelle ein Attribut verfügbar ist: "AHA" (AHA-HTTP-Interface) oder "REST" (Smart Home REST API, Parameter "avm_open_api"). Bei beiden wird REST genutzt, wenn der Parameter aktiviert ist. Attribute nur mit "REST" benötigen den Parameter.
 
-- device_id: Geräte -ID | Zugriff: ro | Item-Type: str | REST: nein
+- device_id: Geräte-ID | Zugriff: ro | Item-Type: str | API: AHA
 
-- manufacturer: Hersteller | Zugriff: ro | Item-Type: str | REST: ja
+- manufacturer: Hersteller | Zugriff: ro | Item-Type: str | API: AHA, REST
 
-- product_name: Produktname | Zugriff: ro | Item-Type: str | REST: ja
+- product_name: Produktname | Zugriff: ro | Item-Type: str | API: AHA, REST
 
-- fw_version: Firmware Version | Zugriff: ro | Item-Type: str | REST: ja
+- fw_version: Firmware Version | Zugriff: ro | Item-Type: str | API: AHA, REST
 
-- connected: Verbindungsstatus | Zugriff: ro | Item-Type: bool | REST: ja
+- connected: Verbindungsstatus | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- device_name: Gerätename | Zugriff: ro | Item-Type: str | REST: ja
+- device_name: Gerätename | Zugriff: ro | Item-Type: str | API: AHA, REST
 
-- tx_busy: Verbindung aktiv | Zugriff: ro | Item-Type: bool | REST: nein
+- tx_busy: Verbindung aktiv | Zugriff: ro | Item-Type: bool | API: AHA
 
-- device_functions: Im Gerät vorhandene Funktionen | Zugriff: ro | Item-Type: list | REST: nein
+- device_functions: Im Gerät vorhandene Funktionen | Zugriff: ro | Item-Type: list | API: AHA
 
-- set_target_temperature: Soll-Temperatur Setzen | Zugriff: wo | Item-Type: num | REST: ja
+- set_target_temperature: Soll-Temperatur Setzen | Zugriff: wo | Item-Type: num | API: AHA, REST
 
-- target_temperature: Soll-Temperatur (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
+- target_temperature: Soll-Temperatur (Status und Setzen) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- current_temperature: Ist-Temperatur | Zugriff: ro | Item-Type: num | REST: ja
+- current_temperature: Ist-Temperatur | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- temperature_reduced: Eingestellte reduzierte Temperatur | Zugriff: ro | Item-Type: num | REST: ja
+- temperature_reduced: Eingestellte reduzierte Temperatur | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- temperature_comfort: Eingestellte Komfort-Temperatur | Zugriff: ro | Item-Type: num | REST: ja
+- temperature_comfort: Eingestellte Komfort-Temperatur | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- temperature_offset: Eingestellter Temperatur-Offset | Zugriff: ro | Item-Type: num | REST: nein
+- temperature_offset: Eingestellter Temperatur-Offset | Zugriff: ro | Item-Type: num | API: AHA
 
-- set_window_open: Window-Open-Funktion (Setzen) | Zugriff: wo | Item-Type: bool | REST: ja
+- set_window_open: Window-Open-Funktion (Setzen) | Zugriff: wo | Item-Type: bool | API: AHA, REST
 
-- window_open: Window-Open-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
+- window_open: Window-Open-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool | API: AHA, REST
 
-- windowopenactiveendtime: Zeitliches Ende der "Window Open" Funktion | Zugriff: ro | Item-Type: num | REST: ja
+- windowopenactiveendtime: Zeitliches Ende der "Window Open" Funktion | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- set_hkr_boost: Boost-Funktion (Setzen) | Zugriff: wo | Item-Type: bool | REST: ja
+- set_hkr_boost: Boost-Funktion (Setzen) | Zugriff: wo | Item-Type: bool | API: AHA, REST
 
-- hkr_boost: Boost-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
+- hkr_boost: Boost-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool | API: AHA, REST
 
-- boost_active: Status der "Boost" Funktion | Zugriff: ro | Item-Type: bool | REST: nein
+- boost_active: Status der "Boost" Funktion | Zugriff: ro | Item-Type: bool | API: AHA
 
-- boostactiveendtime: Zeitliches Ende der Boost Funktion | Zugriff: ro | Item-Type: num | REST: ja
+- boostactiveendtime: Zeitliches Ende der Boost Funktion | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- summer_active: Status der "Sommer" Funktion | Zugriff: ro | Item-Type: bool | REST: ja
+- summer_active: Status der "Sommer" Funktion | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- holiday_active: Status der "Holiday" Funktion | Zugriff: ro | Item-Type: bool | REST: ja
+- holiday_active: Status der "Holiday" Funktion | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- battery_low: Battery-low Status | Zugriff: ro | Item-Type: bool | REST: ja
+- battery_low: Battery-low Status | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- battery_level: Batterie-Status in % | Zugriff: ro | Item-Type: num | REST: ja
+- battery_level: Batterie-Status in % | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- lock: Tastensperre über UI/API aktiv | Zugriff: ro | Item-Type: bool | REST: ja
+- lock: Tastensperre über UI/API aktiv | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- device_lock: Tastensperre direkt am Gerät ein | Zugriff: ro | Item-Type: bool | REST: ja
+- device_lock: Tastensperre direkt am Gerät ein | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- errorcode: Fehlercodes die der HKR liefert | Zugriff: ro | Item-Type: num | REST: nein
+- errorcode: Fehlercodes die der HKR liefert | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- set_simpleonoff: Gerät/Aktor/Lampe an-/ausschalten | Zugriff: wo | Item-Type: bool | REST: ja
+- set_simpleonoff: Gerät/Aktor/Lampe an-/ausschalten | Zugriff: wo | Item-Type: bool | API: AHA, REST
 
-- simpleonoff: Gerät/Aktor/Lampe (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
+- simpleonoff: Gerät/Aktor/Lampe (Status und Setzen) | Zugriff: rw | Item-Type: bool | API: AHA, REST
 
-- set_level: Level/Niveau von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
+- set_level: Level/Niveau von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num | API: AHA, REST
 
-- level: Level/Niveau von 0 bis 255 (Setzen & Status) | Zugriff: rw | Item-Type: num | REST: ja
+- level: Level/Niveau von 0 bis 255 (Setzen & Status) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- set_levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
+- set_levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen) | Zugriff: wo | Item-Type: num | API: AHA, REST
 
-- levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen & Status) | Zugriff: rw | Item-Type: num | REST: ja
+- levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen & Status) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- set_hue: Hue mit Wertebereich von 0° bis 359° (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
+- set_hue: Hue mit Wertebereich von 0° bis 359° (Setzen) | Zugriff: wo | Item-Type: num | API: AHA, REST
 
-- hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
+- hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- set_saturation: Saturation mit Wertebereich von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
+- set_saturation: Saturation mit Wertebereich von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num | API: AHA, REST
 
-- saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
+- saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- set_colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
+- set_colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Setzen) | Zugriff: wo | Item-Type: num | API: AHA, REST
 
-- colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
+- colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Status und Setzen) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- unmapped_hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
+- unmapped_hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- unmapped_saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
+- unmapped_saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num | API: AHA, REST
 
-- color: Farbwerte als Liste [Hue, Saturation] (Status und Setzen) | Zugriff: rw | Item-Type: list | REST: ja
+- color: Farbwerte als Liste [Hue, Saturation] (Status und Setzen) | Zugriff: rw | Item-Type: list | API: AHA, REST
 
-- hsv: Farbwerte und Helligkeit als Liste [Hue (0-359), Saturation (0-255), Level (0-255)] (Status und Setzen) | Zugriff: rw | Item-Type: list | REST: ja
+- hsv: Farbwerte und Helligkeit als Liste [Hue (0-359), Saturation (0-255), Level (0-255)] (Status und Setzen) | Zugriff: rw | Item-Type: list | API: AHA, REST
 
-- color_mode: Aktueller Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num | REST: ja
+- color_mode: Aktueller Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- supported_color_mode: Unterstützer Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num | REST: ja
+- supported_color_mode: Unterstützer Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- fullcolorsupport: Lampe unterstützt setunmappedcolor | Zugriff: ro | Item-Type: bool | REST: nein
+- fullcolorsupport: Lampe unterstützt setunmappedcolor | Zugriff: ro | Item-Type: bool | API: AHA
 
-- mapped: von den Colordefaults abweichend zugeordneter HueSaturation-Wert gesetzt | Zugriff: ro | Item-Type: bool | REST: ja
+- mapped: von den Colordefaults abweichend zugeordneter HueSaturation-Wert gesetzt | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- switch_state: Schaltzustand Steckdose (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
+- switch_state: Schaltzustand Steckdose (Status und Setzen) | Zugriff: rw | Item-Type: bool | API: AHA, REST
 
-- switch_mode: Zeitschaltung oder manuell schalten | Zugriff: ro | Item-Type: str | REST: nein
+- switch_mode: Zeitschaltung oder manuell schalten | Zugriff: ro | Item-Type: str | API: AHA
 
-- switch_toggle: Schaltzustand umschalten (toggle) | Zugriff: wo | Item-Type: bool | REST: ja
+- switch_toggle: Schaltzustand umschalten (toggle) | Zugriff: wo | Item-Type: bool | API: AHA, REST
 
-- power: Leistung in W (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num | REST: ja
+- power: Leistung in W (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- energy: absoluter Verbrauch seit Inbetriebnahme in Wh | Zugriff: ro | Item-Type: num | REST: ja
+- energy: absoluter Verbrauch seit Inbetriebnahme in Wh | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- voltage: Spannung in V (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num | REST: ja
+- voltage: Spannung in V (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- humidity: Relative Luftfeuchtigkeit in % (FD440) | Zugriff: ro | Item-Type: num | REST: ja
+- humidity: Relative Luftfeuchtigkeit in % (FD440) | Zugriff: ro | Item-Type: num | API: AHA, REST
 
-- alert_state: letzter übermittelter Alarmzustand | Zugriff: ro | Item-Type: bool | REST: ja
+- alert_state: letzter übermittelter Alarmzustand | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- blind_mode: automatische Zeitschaltung oder manuell fahren | Zugriff: ro | Item-Type: str | REST: nein
+- blind_mode: automatische Zeitschaltung oder manuell fahren | Zugriff: ro | Item-Type: str | API: AHA
 
-- endpositionsset: ist die Endlage für das Rollo konfiguriert | Zugriff: ro | Item-Type: bool | REST: ja
+- endpositionsset: ist die Endlage für das Rollo konfiguriert | Zugriff: ro | Item-Type: bool | API: AHA, REST
 
-- statistics_temp: Wertestatistik für Temperatur | Zugriff: ro | Item-Type: list | REST: nein
+- statistics_temp: Wertestatistik für Temperatur | Zugriff: ro | Item-Type: list | API: AHA
 
-- statistics_hum: Wertestatistik für Feuchtigkeit | Zugriff: ro | Item-Type: list | REST: nein
+- statistics_hum: Wertestatistik für Feuchtigkeit | Zugriff: ro | Item-Type: list | API: AHA
 
-- statistics_voltage: Wertestatistik für Spannung | Zugriff: ro | Item-Type: list | REST: nein
+- statistics_voltage: Wertestatistik für Spannung | Zugriff: ro | Item-Type: list | API: AHA
 
-- statistics_power: Wertestatistik für Leistung | Zugriff: ro | Item-Type: list | REST: nein
+- statistics_power: Wertestatistik für Leistung | Zugriff: ro | Item-Type: list | API: AHA
 
-- statistics_energy: Wertestatistik für Energie | Zugriff: ro | Item-Type: list | REST: nein
+- statistics_energy: Wertestatistik für Energie | Zugriff: ro | Item-Type: list | API: AHA
+
+- unit_type: Art der Einheit, z.B. avmPlugSocket, avmThermostat oder windowOpenCloseDetector | Zugriff: ro | Item-Type: str | API: REST
+
+- update_available: Update der Firmware des Gerätes verfügbar | Zugriff: ro | Item-Type: bool | API: REST
+
+- thermostat_state: Zustand des Heizkörperreglers, z.B. noError, noAdapt oder valveInstall; siehe auch "errorcode" | Zugriff: ro | Item-Type: str | API: REST
+
+- adaptive_heating_active: adaptive Heizregelung heizt aktuell vor einem Schaltpunkt auf | Zugriff: ro | Item-Type: bool | API: REST
+
+- next_change_time: Zeitpunkt der nächsten Temperaturänderung als Unix-Timestamp, 0 bei unbekannt | Zugriff: ro | Item-Type: num | API: REST
+
+- next_change_temperature: Soll-Temperatur nach der nächsten Temperaturänderung; 126.5 = aus, 127 = an | Zugriff: ro | Item-Type: num | API: REST
+
+- current: Stromstärke in A | Zugriff: ro | Item-Type: num | API: REST
+
+- outlet_state: Zustand der Steckdose: valid, overcurrent oder relayStuck | Zugriff: ro | Item-Type: str | API: REST
+
+- smartmeter_state: Meldungen des Stromzähler-Sensors mit Komma getrennt, z.B. noData oder scatteredLight; leer, wenn keine vorliegt | Zugriff: ro | Item-Type: str | API: REST
+
+- illuminance: Beleuchtungsstärke in Lux | Zugriff: ro | Item-Type: num | API: REST
+
+- alert_type: Art des Alarms, mehrere mit Komma getrennt, z.B. open, closed, smoke, motion oder none | Zugriff: ro | Item-Type: str | API: REST
+
+- last_alert_time: Zeitpunkt des letzten Alarms als Unix-Timestamp, 0 bei unbekannt | Zugriff: ro | Item-Type: num | API: REST
+
+- last_button_time: Zeitpunkt des letzten Tastendrucks als Unix-Timestamp | Zugriff: ro | Item-Type: num | API: REST
+
+- blind_action: Rollladen fahren: open, close oder stop; liefert die zuletzt gemeldete Aktion | Zugriff: rw | Item-Type: str | API: REST
+
+- template_apply: Vorlage oder Szenario mit True anwenden; "avm_ain" ist die Kennung der Vorlage (tmp...) | Zugriff: wo | Item-Type: bool | API: REST
+
+- trigger_enabled: Routine aktivieren oder deaktivieren; "avm_ain" ist die Kennung der Routine (trg...) | Zugriff: rw | Item-Type: bool | API: REST
 
 
 item_structs

@@ -68,7 +68,9 @@ FILE_HEADER = """\
 
 # Note: change / add information of avm_data_type within the following dict according to the given scheme
 #     'avm_data_type':                {'interface': 'tr064',        'group': '',                'sub_group': None,                 'access': '',    'type': '',      'deprecated': False,  'supported_by_repeater': False,   'description': ''},
-# 'supported_by_rest' (just interface 'smarthome'): value is delivered and set by the Smart Home REST API (see FritzHomeRest in __init__.py)
+# 'api' (just interface 'smarthome'): APIs, which deliver and set the value
+#     'AHA':  AHA-HTTP Interface (see FritzHome in __init__.py)
+#     'REST': Smart Home REST API (see FritzHomeRest in __init__.py)
 AVM_DATA_TYPES = {
     'tr064': {
         'uptime': {
@@ -1001,8 +1003,8 @@ AVM_DATA_TYPES = {
             'type': 'str',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
-            'description': 'Geräte -ID',
+            'api': ['AHA'],
+            'description': 'Geräte-ID',
         },
         'manufacturer': {
             'interface': 'smarthome',
@@ -1012,7 +1014,7 @@ AVM_DATA_TYPES = {
             'type': 'str',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Hersteller',
         },
         'product_name': {
@@ -1023,7 +1025,7 @@ AVM_DATA_TYPES = {
             'type': 'str',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Produktname',
         },
         'fw_version': {
@@ -1034,7 +1036,7 @@ AVM_DATA_TYPES = {
             'type': 'str',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Firmware Version',
         },
         'connected': {
@@ -1045,7 +1047,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Verbindungsstatus',
         },
         'device_name': {
@@ -1056,7 +1058,7 @@ AVM_DATA_TYPES = {
             'type': 'str',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Gerätename',
         },
         'tx_busy': {
@@ -1067,7 +1069,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Verbindung aktiv',
         },
         'device_functions': {
@@ -1078,7 +1080,7 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Im Gerät vorhandene Funktionen',
         },
         'set_target_temperature': {
@@ -1089,7 +1091,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Soll-Temperatur Setzen',
         },
         'target_temperature': {
@@ -1100,7 +1102,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Soll-Temperatur (Status und Setzen)',
         },
         'current_temperature': {
@@ -1111,7 +1113,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Ist-Temperatur',
         },
         'temperature_reduced': {
@@ -1122,7 +1124,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Eingestellte reduzierte Temperatur',
         },
         'temperature_comfort': {
@@ -1133,7 +1135,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Eingestellte Komfort-Temperatur',
         },
         'temperature_offset': {
@@ -1144,7 +1146,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Eingestellter Temperatur-Offset',
         },
         'set_window_open': {
@@ -1155,7 +1157,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Window-Open-Funktion (Setzen)',
         },
         'window_open': {
@@ -1166,7 +1168,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Window-Open-Funktion (Status und Setzen)',
         },
         'windowopenactiveendtime': {
@@ -1177,7 +1179,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Zeitliches Ende der "Window Open" Funktion',
         },
         'set_hkr_boost': {
@@ -1188,7 +1190,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Boost-Funktion (Setzen)',
         },
         'hkr_boost': {
@@ -1199,7 +1201,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Boost-Funktion (Status und Setzen)',
         },
         'boost_active': {
@@ -1210,7 +1212,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': True,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Status der "Boost" Funktion',
         },
         'boostactiveendtime': {
@@ -1221,7 +1223,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Zeitliches Ende der Boost Funktion',
         },
         'summer_active': {
@@ -1232,7 +1234,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Status der "Sommer" Funktion',
         },
         'holiday_active': {
@@ -1243,7 +1245,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Status der "Holiday" Funktion',
         },
         'battery_low': {
@@ -1254,7 +1256,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Battery-low Status',
         },
         'battery_level': {
@@ -1265,7 +1267,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Batterie-Status in %',
         },
         'lock': {
@@ -1276,7 +1278,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Tastensperre über UI/API aktiv',
         },
         'device_lock': {
@@ -1287,7 +1289,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Tastensperre direkt am Gerät ein',
         },
         'errorcode': {
@@ -1298,7 +1300,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA', 'REST'],
             'description': 'Fehlercodes die der HKR liefert',
         },
         'set_simpleonoff': {
@@ -1309,7 +1311,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Gerät/Aktor/Lampe an-/ausschalten',
         },
         'simpleonoff': {
@@ -1320,7 +1322,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Gerät/Aktor/Lampe (Status und Setzen)',
         },
         'set_level': {
@@ -1331,7 +1333,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Level/Niveau von 0 bis 255 (Setzen)',
         },
         'level': {
@@ -1342,7 +1344,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Level/Niveau von 0 bis 255 (Setzen & Status)',
         },
         'set_levelpercentage': {
@@ -1353,7 +1355,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Level/Niveau in Prozent von 0% bis 100% (Setzen)',
         },
         'levelpercentage': {
@@ -1364,7 +1366,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Level/Niveau in Prozent von 0% bis 100% (Setzen & Status)',
         },
         'set_hue': {
@@ -1375,7 +1377,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Hue mit Wertebereich von 0° bis 359° (Setzen)',
         },
         'hue': {
@@ -1386,7 +1388,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Hue mit Wertebereich von 0° bis 359° (Status und Setzen)',
         },
         'set_saturation': {
@@ -1397,7 +1399,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Saturation mit Wertebereich von 0 bis 255 (Setzen)',
         },
         'saturation': {
@@ -1408,7 +1410,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Saturation mit Wertebereich von 0 bis 255 (Status und Setzen)',
         },
         'set_colortemperature': {
@@ -1419,7 +1421,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Farbtemperatur mit Wertebereich von 2700K bis 6500K (Setzen)',
         },
         'colortemperature': {
@@ -1430,7 +1432,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Farbtemperatur mit Wertebereich von 2700K bis 6500K (Status und Setzen)',
         },
         'unmapped_hue': {
@@ -1441,7 +1443,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Hue mit Wertebereich von 0° bis 359° (Status und Setzen)',
         },
         'unmapped_saturation': {
@@ -1452,7 +1454,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Saturation mit Wertebereich von 0 bis 255 (Status und Setzen)',
         },
         'color': {
@@ -1463,7 +1465,7 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Farbwerte als Liste [Hue, Saturation] (Status und Setzen)',
         },
         'hsv': {
@@ -1474,7 +1476,7 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Farbwerte und Helligkeit als Liste [Hue (0-359), Saturation (0-255), Level (0-255)] (Status und Setzen)',
         },
         'color_mode': {
@@ -1485,7 +1487,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Aktueller Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode)',
         },
         'supported_color_mode': {
@@ -1496,7 +1498,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Unterstützer Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode)',
         },
         'fullcolorsupport': {
@@ -1507,7 +1509,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Lampe unterstützt setunmappedcolor',
         },
         'mapped': {
@@ -1518,7 +1520,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'von den Colordefaults abweichend zugeordneter HueSaturation-Wert gesetzt',
         },
         'switch_state': {
@@ -1529,7 +1531,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Schaltzustand Steckdose (Status und Setzen)',
         },
         'switch_mode': {
@@ -1540,7 +1542,7 @@ AVM_DATA_TYPES = {
             'type': 'str',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Zeitschaltung oder manuell schalten',
         },
         'switch_toggle': {
@@ -1551,7 +1553,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Schaltzustand umschalten (toggle)',
         },
         'power': {
@@ -1562,7 +1564,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Leistung in W (Aktualisierung alle 2 min)',
         },
         'energy': {
@@ -1573,7 +1575,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'absoluter Verbrauch seit Inbetriebnahme in Wh',
         },
         'voltage': {
@@ -1584,7 +1586,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Spannung in V (Aktualisierung alle 2 min)',
         },
         'humidity': {
@@ -1595,7 +1597,7 @@ AVM_DATA_TYPES = {
             'type': 'num',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'Relative Luftfeuchtigkeit in % (FD440)',
         },
         'alert_state': {
@@ -1606,7 +1608,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'letzter übermittelter Alarmzustand',
         },
         'blind_mode': {
@@ -1617,7 +1619,7 @@ AVM_DATA_TYPES = {
             'type': 'str',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'automatische Zeitschaltung oder manuell fahren',
         },
         'endpositionsset': {
@@ -1628,7 +1630,7 @@ AVM_DATA_TYPES = {
             'type': 'bool',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': True,
+            'api': ['AHA', 'REST'],
             'description': 'ist die Endlage für das Rollo konfiguriert',
         },
         'statistics_temp': {
@@ -1639,7 +1641,7 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Wertestatistik für Temperatur',
         },
         'statistics_hum': {
@@ -1650,7 +1652,7 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Wertestatistik für Feuchtigkeit',
         },
         'statistics_voltage': {
@@ -1661,7 +1663,7 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Wertestatistik für Spannung',
         },
         'statistics_power': {
@@ -1672,7 +1674,7 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Wertestatistik für Leistung',
         },
         'statistics_energy': {
@@ -1683,8 +1685,184 @@ AVM_DATA_TYPES = {
             'type': 'list',
             'deprecated': False,
             'supported_by_repeater': False,
-            'supported_by_rest': False,
+            'api': ['AHA'],
             'description': 'Wertestatistik für Energie',
+        },
+        'unit_type': {
+            'interface': 'smarthome',
+            'group': 'device',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'str',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Art der Einheit, z.B. avmPlugSocket, avmThermostat oder windowOpenCloseDetector',
+        },
+        'update_available': {
+            'interface': 'smarthome',
+            'group': 'device',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'bool',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Update der Firmware des Gerätes verfügbar',
+        },
+        'thermostat_state': {
+            'interface': 'smarthome',
+            'group': 'hkr',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'str',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Zustand des Heizkörperreglers, z.B. noError, noAdapt oder valveInstall; siehe auch "errorcode"',
+        },
+        'adaptive_heating_active': {
+            'interface': 'smarthome',
+            'group': 'hkr',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'bool',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'adaptive Heizregelung heizt aktuell vor einem Schaltpunkt auf',
+        },
+        'next_change_time': {
+            'interface': 'smarthome',
+            'group': 'hkr',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'num',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Zeitpunkt der nächsten Temperaturänderung als Unix-Timestamp, 0 bei unbekannt',
+        },
+        'next_change_temperature': {
+            'interface': 'smarthome',
+            'group': 'hkr',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'num',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Soll-Temperatur nach der nächsten Temperaturänderung; 126.5 = aus, 127 = an',
+        },
+        'current': {
+            'interface': 'smarthome',
+            'group': 'powermeter',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'num',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Stromstärke in A',
+        },
+        'outlet_state': {
+            'interface': 'smarthome',
+            'group': 'switch',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'str',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Zustand der Steckdose: valid, overcurrent oder relayStuck',
+        },
+        'smartmeter_state': {
+            'interface': 'smarthome',
+            'group': 'powermeter',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'str',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Meldungen des Stromzähler-Sensors mit Komma getrennt, z.B. noData oder scatteredLight; leer, wenn keine vorliegt',
+        },
+        'illuminance': {
+            'interface': 'smarthome',
+            'group': 'illuminance',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'num',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Beleuchtungsstärke in Lux',
+        },
+        'alert_type': {
+            'interface': 'smarthome',
+            'group': 'alarm',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'str',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Art des Alarms, mehrere mit Komma getrennt, z.B. open, closed, smoke, motion oder none',
+        },
+        'last_alert_time': {
+            'interface': 'smarthome',
+            'group': 'alarm',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'num',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Zeitpunkt des letzten Alarms als Unix-Timestamp, 0 bei unbekannt',
+        },
+        'last_button_time': {
+            'interface': 'smarthome',
+            'group': 'button',
+            'sub_group': None,
+            'access': 'ro',
+            'type': 'num',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Zeitpunkt des letzten Tastendrucks als Unix-Timestamp',
+        },
+        'blind_action': {
+            'interface': 'smarthome',
+            'group': 'blind',
+            'sub_group': None,
+            'access': 'rw',
+            'type': 'str',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Rollladen fahren: open, close oder stop; liefert die zuletzt gemeldete Aktion',
+        },
+        'template_apply': {
+            'interface': 'smarthome',
+            'group': 'template',
+            'sub_group': None,
+            'access': 'wo',
+            'type': 'bool',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Vorlage oder Szenario mit True anwenden; "avm_ain" ist die Kennung der Vorlage (tmp...)',
+        },
+        'trigger_enabled': {
+            'interface': 'smarthome',
+            'group': 'trigger',
+            'sub_group': None,
+            'access': 'rw',
+            'type': 'bool',
+            'deprecated': False,
+            'supported_by_repeater': False,
+            'api': ['REST'],
+            'description': 'Routine aktivieren oder deaktivieren; "avm_ain" ist die Kennung der Routine (trg...)',
         },
     },
 }
@@ -1694,11 +1872,14 @@ ATTRIBUTES_LIST = ['tr064', 'smarthome']
 INTERFACE_TITLES = {'tr064': 'TR064', 'smarthome': 'Smarthome'}
 
 
-def get_attrs(ifaces: list = ATTRIBUTES_LIST, sub_dict: dict = {}) -> list:
+def get_attrs(ifaces: list = ATTRIBUTES_LIST, sub_dict: dict = {}, api: str | None = None) -> list:
+    """Return the attributes of the interfaces, which match all entries of sub_dict and are supported by the api"""
     attributes = []
     for iface in ifaces:
-        for avm_data_type in AVM_DATA_TYPES[iface]:
-            if sub_dict.items() <= AVM_DATA_TYPES[iface][avm_data_type].items():
+        for avm_data_type, properties in AVM_DATA_TYPES[iface].items():
+            if api and api not in properties.get('api', []):
+                continue
+            if all(properties.get(key) == value for key, value in sub_dict.items()):
                 attributes.append(avm_data_type)
     return attributes
 
@@ -1717,7 +1898,8 @@ def export_item_attributs_py():
     ATTRS['SMARTHOME_WO_ATTRIBUTES'] = get_attrs(['smarthome'], {'access': 'wo'})
     ATTRS['SMARTHOME_RW_ATTRIBUTES'] = get_attrs(['smarthome'], {'access': 'rw'})
     ATTRS['AHA_STATS_ATTRIBUTES'] = get_attrs(['smarthome'], {'sub_group': 'statistics'})
-    ATTRS['SMARTHOME_REST_ATTRIBUTES'] = get_attrs(['smarthome'], {'supported_by_rest': True})
+    ATTRS['SMARTHOME_REST_ATTRIBUTES'] = get_attrs(['smarthome'], api='REST')
+    ATTRS['SMARTHOME_REST_ONLY_ATTRIBUTES'] = get_attrs(['smarthome'], {'api': ['REST']})
     ATTRS['TR064_ATTRIBUTES'] = get_attrs(['tr064'])
     ATTRS['TR064_RW_ATTRIBUTES'] = get_attrs(['tr064'], {'access': 'rw'})
     ATTRS['CALL_MONITOR_ATTRIBUTES'] = get_attrs(['tr064'], {'group': 'call_monitor'})
@@ -1882,17 +2064,17 @@ def update_user_doc():
 
         if attribute == 'smarthome':
             attribute_list.append(
-                'Mit "REST: ja" gekennzeichnete Attribute werden bei aktiviertem Parameter "avm_open_api" über die Smart Home REST API gelesen und geschrieben, alle anderen weiterhin über das AHA-HTTP-Interface.\n'
+                '"API" gibt an, über welche Schnittstelle ein Attribut verfügbar ist: "AHA" (AHA-HTTP-Interface) oder "REST" (Smart Home REST API, Parameter "avm_open_api"). Bei beiden wird REST genutzt, wenn der Parameter aktiviert ist. Attribute nur mit "REST" benötigen den Parameter.\n'
             )
             attribute_list.append('\n')
 
         for avm_data_type in AVM_DATA_TYPES[attribute]:
-            supported_by_rest = AVM_DATA_TYPES[attribute][avm_data_type].get('supported_by_rest')
-            rest_info = '' if supported_by_rest is None else f' | REST: {"ja" if supported_by_rest else "nein"}'
+            api = AVM_DATA_TYPES[attribute][avm_data_type].get('api')
+            api_info = f' | API: {", ".join(api)}' if api else ''
             attribute_list.append(
                 f'- {avm_data_type}: {AVM_DATA_TYPES[attribute][avm_data_type]["description"]} '
                 f'| Zugriff: {AVM_DATA_TYPES[attribute][avm_data_type]["access"]} '
-                f'| Item-Type: {AVM_DATA_TYPES[attribute][avm_data_type]["type"]}{rest_info}\n'
+                f'| Item-Type: {AVM_DATA_TYPES[attribute][avm_data_type]["type"]}{api_info}\n'
             )
             attribute_list.append('\n')
 

@@ -44,3 +44,6 @@ plugin_translations:
     'nicht aktiviert': {'de': '=', 'en': 'not activated', 'fr': ''}
     'nicht verfügbar, AHA wird genutzt': {'de': '=', 'en': 'not available, AHA is used', 'fr': ''}
     'noch nicht abgefragt': {'de': '=', 'en': 'not requested yet', 'fr': ''}
+    'Szenario': {'de': '=', 'en': 'Scenario', 'fr': ''}
+    'Vorlage': {'de': '=', 'en': 'Template', 'fr': ''}
+    'Routine': {'de': '=', 'en': '=', 'fr': ''}
