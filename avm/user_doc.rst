@@ -16,7 +16,7 @@ avm
 Allgemeine Informationen
 ========================
 
-Im Plugin wird das TR-064 Protokoll und das AHA Protokoll verwendet.
+Im Plugin werden das TR-064 Protokoll, das AHA Protokoll und die Smart Home REST API verwendet.
 
 Links zur Definition des TR-064 Protokolls:
     https://avm.de/fileadmin/user_upload/Global/Service/Schnittstellen/X_contactSCPD.pdf
@@ -27,6 +27,10 @@ Links zur Definition des TR-064 Protokolls:
 
 Links zur Definition des AHA Protokolls:
     https://avm.de/fileadmin/user_upload/Global/Service/Schnittstellen/AHA-HTTP-Interface.pdf
+
+
+Link zur Definition der Smart Home REST API:
+    https://fritz.support/resources/SmarthomeRestApiFRITZOS85.yaml
 
 
 Unterstützung erhält man im Forum unter: https://knx-user-forum.de/forum/supportforen/smarthome-py/934835-avm-plugin
@@ -47,6 +51,25 @@ Konfiguration des Plugins
 
 Diese Plugin Parameter und die Informationen zur Item-spezifischen Konfiguration des Plugins sind
 unter :doc:`/plugins_doc/config/avm` beschrieben.
+
+Smart Home REST API
+-------------------
+
+Ab FRITZ!OS 8.20 stellt die FRITZ!Box eine REST API für Smarthome Geräte bereit. Mit dem Plugin Parameter
+``avm_open_api: true`` liest und schreibt das Plugin die Werte der Smarthome Geräte darüber. Der Parameter
+``avm_home_automation`` wird dafür nicht benötigt. Die Item-Konfiguration bleibt unverändert, es werden dieselben
+Attribute ``avm_data_type`` und ``avm_ain`` wie beim AHA-HTTP-Interface verwendet.
+
+- Welche Attribute die REST API unterstützt, ist unten bei den Attributen angegeben. Nutzt ein Item ein
+  anderes Attribut oder liefert die REST API für ein Gerät keinen Wert, wird zusätzlich das AHA-HTTP-Interface abgefragt.
+- Ist die REST API nicht verfügbar (bspw. älteres FRITZ!OS), wird das AHA-HTTP-Interface genutzt. Lehnt die FRITZ!Box die
+  Abfrage ab, erfolgt der nächste Versuch nach 10 Minuten.
+- Die REST API kennt Helligkeit und Höhe nur in Prozent. ``level`` (0-255) wird umgerechnet und kann daher nach dem Setzen
+  geringfügig vom gesetzten Wert abweichen.
+- Der angemeldete Benutzer benötigt auf der FRITZ!Box die Berechtigung "Smart Home".
+
+Im WebIF wird angezeigt, ob die REST API aktiv ist und über welche Schnittstelle der Wert eines Items kommt.
+
 
 VPN-Status von Geräten
 ---------------------
@@ -266,134 +289,136 @@ TR064-Interface
 - firmware_version: siehe "fw_version" | Zugriff: ro | Item-Type: str
 
 
-AHA-Interface
--------------
+Smarthome-Interface
+-------------------
 
-- device_id: Geräte -ID | Zugriff: ro | Item-Type: str
+Mit "REST: ja" gekennzeichnete Attribute werden bei aktiviertem Parameter "avm_open_api" über die Smart Home REST API gelesen und geschrieben, alle anderen weiterhin über das AHA-HTTP-Interface.
 
-- manufacturer: Hersteller | Zugriff: ro | Item-Type: str
+- device_id: Geräte -ID | Zugriff: ro | Item-Type: str | REST: nein
 
-- product_name: Produktname | Zugriff: ro | Item-Type: str
+- manufacturer: Hersteller | Zugriff: ro | Item-Type: str | REST: ja
 
-- fw_version: Firmware Version | Zugriff: ro | Item-Type: str
+- product_name: Produktname | Zugriff: ro | Item-Type: str | REST: ja
 
-- connected: Verbindungsstatus | Zugriff: ro | Item-Type: bool
+- fw_version: Firmware Version | Zugriff: ro | Item-Type: str | REST: ja
 
-- device_name: Gerätename | Zugriff: ro | Item-Type: str
+- connected: Verbindungsstatus | Zugriff: ro | Item-Type: bool | REST: ja
 
-- tx_busy: Verbindung aktiv | Zugriff: ro | Item-Type: bool
+- device_name: Gerätename | Zugriff: ro | Item-Type: str | REST: ja
 
-- device_functions: Im Gerät vorhandene Funktionen | Zugriff: ro | Item-Type: list
+- tx_busy: Verbindung aktiv | Zugriff: ro | Item-Type: bool | REST: nein
 
-- set_target_temperature: Soll-Temperatur Setzen | Zugriff: wo | Item-Type: num
+- device_functions: Im Gerät vorhandene Funktionen | Zugriff: ro | Item-Type: list | REST: nein
 
-- target_temperature: Soll-Temperatur (Status und Setzen) | Zugriff: rw | Item-Type: num
+- set_target_temperature: Soll-Temperatur Setzen | Zugriff: wo | Item-Type: num | REST: ja
 
-- current_temperature: Ist-Temperatur | Zugriff: ro | Item-Type: num
+- target_temperature: Soll-Temperatur (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
 
-- temperature_reduced: Eingestellte reduzierte Temperatur | Zugriff: ro | Item-Type: num
+- current_temperature: Ist-Temperatur | Zugriff: ro | Item-Type: num | REST: ja
 
-- temperature_comfort: Eingestellte Komfort-Temperatur | Zugriff: ro | Item-Type: num
+- temperature_reduced: Eingestellte reduzierte Temperatur | Zugriff: ro | Item-Type: num | REST: ja
 
-- temperature_offset: Eingestellter Temperatur-Offset | Zugriff: ro | Item-Type: num
+- temperature_comfort: Eingestellte Komfort-Temperatur | Zugriff: ro | Item-Type: num | REST: ja
 
-- set_window_open: Window-Open-Funktion (Setzen) | Zugriff: wo | Item-Type: bool
+- temperature_offset: Eingestellter Temperatur-Offset | Zugriff: ro | Item-Type: num | REST: nein
 
-- window_open: Window-Open-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool
+- set_window_open: Window-Open-Funktion (Setzen) | Zugriff: wo | Item-Type: bool | REST: ja
 
-- windowopenactiveendtime: Zeitliches Ende der "Window Open" Funktion | Zugriff: ro | Item-Type: num
+- window_open: Window-Open-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
 
-- set_hkr_boost: Boost-Funktion (Setzen) | Zugriff: wo | Item-Type: bool
+- windowopenactiveendtime: Zeitliches Ende der "Window Open" Funktion | Zugriff: ro | Item-Type: num | REST: ja
 
-- hkr_boost: Boost-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool
+- set_hkr_boost: Boost-Funktion (Setzen) | Zugriff: wo | Item-Type: bool | REST: ja
 
-- boost_active: Status der "Boost" Funktion | Zugriff: ro | Item-Type: bool
+- hkr_boost: Boost-Funktion (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
 
-- boostactiveendtime: Zeitliches Ende der Boost Funktion | Zugriff: ro | Item-Type: num
+- boost_active: Status der "Boost" Funktion | Zugriff: ro | Item-Type: bool | REST: nein
 
-- summer_active: Status der "Sommer" Funktion | Zugriff: ro | Item-Type: bool
+- boostactiveendtime: Zeitliches Ende der Boost Funktion | Zugriff: ro | Item-Type: num | REST: ja
 
-- holiday_active: Status der "Holiday" Funktion | Zugriff: ro | Item-Type: bool
+- summer_active: Status der "Sommer" Funktion | Zugriff: ro | Item-Type: bool | REST: ja
 
-- battery_low: Battery-low Status | Zugriff: ro | Item-Type: bool
+- holiday_active: Status der "Holiday" Funktion | Zugriff: ro | Item-Type: bool | REST: ja
 
-- battery_level: Batterie-Status in % | Zugriff: ro | Item-Type: num
+- battery_low: Battery-low Status | Zugriff: ro | Item-Type: bool | REST: ja
 
-- lock: Tastensperre über UI/API aktiv | Zugriff: ro | Item-Type: bool
+- battery_level: Batterie-Status in % | Zugriff: ro | Item-Type: num | REST: ja
 
-- device_lock: Tastensperre direkt am Gerät ein | Zugriff: ro | Item-Type: bool
+- lock: Tastensperre über UI/API aktiv | Zugriff: ro | Item-Type: bool | REST: ja
 
-- errorcode: Fehlercodes die der HKR liefert | Zugriff: ro | Item-Type: num
+- device_lock: Tastensperre direkt am Gerät ein | Zugriff: ro | Item-Type: bool | REST: ja
 
-- set_simpleonoff: Gerät/Aktor/Lampe an-/ausschalten | Zugriff: wo | Item-Type: bool
+- errorcode: Fehlercodes die der HKR liefert | Zugriff: ro | Item-Type: num | REST: nein
 
-- simpleonoff: Gerät/Aktor/Lampe (Status und Setzen) | Zugriff: rw | Item-Type: bool
+- set_simpleonoff: Gerät/Aktor/Lampe an-/ausschalten | Zugriff: wo | Item-Type: bool | REST: ja
 
-- set_level: Level/Niveau von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num
+- simpleonoff: Gerät/Aktor/Lampe (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
 
-- level: Level/Niveau von 0 bis 255 (Setzen & Status) | Zugriff: rw | Item-Type: num
+- set_level: Level/Niveau von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
 
-- set_levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen) | Zugriff: wo | Item-Type: num
+- level: Level/Niveau von 0 bis 255 (Setzen & Status) | Zugriff: rw | Item-Type: num | REST: ja
 
-- levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen & Status) | Zugriff: rw | Item-Type: num
+- set_levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
 
-- set_hue: Hue mit Wertebereich von 0° bis 359° (Setzen) | Zugriff: wo | Item-Type: num
+- levelpercentage: Level/Niveau in Prozent von 0% bis 100% (Setzen & Status) | Zugriff: rw | Item-Type: num | REST: ja
 
-- hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num
+- set_hue: Hue mit Wertebereich von 0° bis 359° (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
 
-- set_saturation: Saturation mit Wertebereich von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num
+- hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
 
-- saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num
+- set_saturation: Saturation mit Wertebereich von 0 bis 255 (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
 
-- set_colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Setzen) | Zugriff: wo | Item-Type: num
+- saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
 
-- colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Status und Setzen) | Zugriff: rw | Item-Type: num
+- set_colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Setzen) | Zugriff: wo | Item-Type: num | REST: ja
 
-- unmapped_hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num
+- colortemperature: Farbtemperatur mit Wertebereich von 2700K bis 6500K (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
 
-- unmapped_saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num
+- unmapped_hue: Hue mit Wertebereich von 0° bis 359° (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
 
-- color: Farbwerte als Liste [Hue, Saturation] (Status und Setzen) | Zugriff: rw | Item-Type: list
+- unmapped_saturation: Saturation mit Wertebereich von 0 bis 255 (Status und Setzen) | Zugriff: rw | Item-Type: num | REST: ja
 
-- hsv: Farbwerte und Helligkeit als Liste [Hue (0-359), Saturation (0-255), Level (0-255)] (Status und Setzen) | Zugriff: rw | Item-Type: list
+- color: Farbwerte als Liste [Hue, Saturation] (Status und Setzen) | Zugriff: rw | Item-Type: list | REST: ja
 
-- color_mode: Aktueller Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num
+- hsv: Farbwerte und Helligkeit als Liste [Hue (0-359), Saturation (0-255), Level (0-255)] (Status und Setzen) | Zugriff: rw | Item-Type: list | REST: ja
 
-- supported_color_mode: Unterstützer Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num
+- color_mode: Aktueller Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num | REST: ja
 
-- fullcolorsupport: Lampe unterstützt setunmappedcolor | Zugriff: ro | Item-Type: bool
+- supported_color_mode: Unterstützer Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode) | Zugriff: ro | Item-Type: num | REST: ja
 
-- mapped: von den Colordefaults abweichend zugeordneter HueSaturation-Wert gesetzt | Zugriff: ro | Item-Type: bool
+- fullcolorsupport: Lampe unterstützt setunmappedcolor | Zugriff: ro | Item-Type: bool | REST: nein
 
-- switch_state: Schaltzustand Steckdose (Status und Setzen) | Zugriff: rw | Item-Type: bool
+- mapped: von den Colordefaults abweichend zugeordneter HueSaturation-Wert gesetzt | Zugriff: ro | Item-Type: bool | REST: ja
 
-- switch_mode: Zeitschaltung oder manuell schalten | Zugriff: ro | Item-Type: str
+- switch_state: Schaltzustand Steckdose (Status und Setzen) | Zugriff: rw | Item-Type: bool | REST: ja
 
-- switch_toggle: Schaltzustand umschalten (toggle) | Zugriff: wo | Item-Type: bool
+- switch_mode: Zeitschaltung oder manuell schalten | Zugriff: ro | Item-Type: str | REST: nein
 
-- power: Leistung in W (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num
+- switch_toggle: Schaltzustand umschalten (toggle) | Zugriff: wo | Item-Type: bool | REST: ja
 
-- energy: absoluter Verbrauch seit Inbetriebnahme in Wh | Zugriff: ro | Item-Type: num
+- power: Leistung in W (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num | REST: ja
 
-- voltage: Spannung in V (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num
+- energy: absoluter Verbrauch seit Inbetriebnahme in Wh | Zugriff: ro | Item-Type: num | REST: ja
 
-- humidity: Relative Luftfeuchtigkeit in % (FD440) | Zugriff: ro | Item-Type: num
+- voltage: Spannung in V (Aktualisierung alle 2 min) | Zugriff: ro | Item-Type: num | REST: ja
 
-- alert_state: letzter übermittelter Alarmzustand | Zugriff: ro | Item-Type: bool
+- humidity: Relative Luftfeuchtigkeit in % (FD440) | Zugriff: ro | Item-Type: num | REST: ja
 
-- blind_mode: automatische Zeitschaltung oder manuell fahren | Zugriff: ro | Item-Type: str
+- alert_state: letzter übermittelter Alarmzustand | Zugriff: ro | Item-Type: bool | REST: ja
 
-- endpositionsset: ist die Endlage für das Rollo konfiguriert | Zugriff: ro | Item-Type: bool
+- blind_mode: automatische Zeitschaltung oder manuell fahren | Zugriff: ro | Item-Type: str | REST: nein
 
-- statistics_temp: Wertestatistik für Temperatur | Zugriff: ro | Item-Type: list
+- endpositionsset: ist die Endlage für das Rollo konfiguriert | Zugriff: ro | Item-Type: bool | REST: ja
 
-- statistics_hum: Wertestatistik für Feuchtigkeit | Zugriff: ro | Item-Type: list
+- statistics_temp: Wertestatistik für Temperatur | Zugriff: ro | Item-Type: list | REST: nein
 
-- statistics_voltage: Wertestatistik für Spannung | Zugriff: ro | Item-Type: list
+- statistics_hum: Wertestatistik für Feuchtigkeit | Zugriff: ro | Item-Type: list | REST: nein
 
-- statistics_power: Wertestatistik für Leistung | Zugriff: ro | Item-Type: list
+- statistics_voltage: Wertestatistik für Spannung | Zugriff: ro | Item-Type: list | REST: nein
 
-- statistics_energy: Wertestatistik für Energie | Zugriff: ro | Item-Type: list
+- statistics_power: Wertestatistik für Leistung | Zugriff: ro | Item-Type: list | REST: nein
+
+- statistics_energy: Wertestatistik für Energie | Zugriff: ro | Item-Type: list | REST: nein
 
 
 item_structs
@@ -424,7 +449,7 @@ Fritz!DECT mit AHA (FRITZ!DECT 100, FRITZ!DECT 200, FRITZ!DECT 210, FRITZ!DECT 3
     - ``aha_button``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Button (bspw. FRITZ!DECT 440) (button)
     - ``aha_color``  -  spezifische Informationen eines AVM HomeAutomation Devices mit Color (bspw. FRITZ!DECT 500) (color_device)
 
-Welche Funktionen Euer spezifisches Gerät unterstützt, könnt ihr im WebIF im Reiter "AVM AHA Devices" im "Device Details (dict)" unter "device_functions" sehen.
+Welche Funktionen Euer spezifisches Gerät unterstützt, könnt ihr im WebIF im Reiter "AVM Smarthome Devices" im "Device Details (dict)" unter "device_functions" sehen.
 
 
 Item Beispiel mit Verwendung der structs ohne Instanz
@@ -835,16 +860,17 @@ Tabellarische Auflistung aller Items, die mit dem TR-064 Protokoll ausgelesen we
    :class: screenshot
 
 
-AVM AHA Items
--------------
-Tabellarische Auflistung aller Items, die mit dem AHA Protokoll ausgelesen werden (Items der AVM HomeAutomation Geräte)
+AVM Smarthome Items
+-------------------
+Tabellarische Auflistung aller Items, die mit dem AHA Protokoll oder der Smart Home REST API ausgelesen werden (Items der AVM HomeAutomation Geräte).
+Die Spalte "Quelle" zeigt, über welche Schnittstelle der Wert kommt.
 
 .. image:: user_doc/assets/webif_tab2.jpg
    :class: screenshot
 
 
-AVM AHA Devices
----------------
+AVM Smarthome Devices
+---------------------
 
 Auflistung der mit der Fritzbox verbundenen AVM HomeAutomation Geräte
 
@@ -892,4 +918,4 @@ Datei `item_attributes_master.py` enthalten.
 
     Korrekturen, Erweiterungen etc. des Itemattributs `avm_data_type` sollten nur in der Datei `item_attributes_master.py`
     in Dict der Variable `AVM_DATA_TYPES` vorgenommen werden. Das Ausführen der Datei `item_attributes_master.py` (main) erstellt die `item_attributes.py` und aktualisiert
-    `valid_list` und `valid_list_description` von `avm_data_type` in `plugin.yaml`.
+    `valid_list` und `valid_list_description` von `avm_data_type` in `plugin.yaml`.

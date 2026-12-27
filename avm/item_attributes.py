@@ -118,7 +118,7 @@ DEPRECATED_ATTRIBUTES = [
     'firmware_version',
     'boost_active',
 ]
-AHA_ATTRIBUTES = [
+SMARTHOME_ATTRIBUTES = [
     'device_id',
     'manufacturer',
     'product_name',
@@ -183,7 +183,7 @@ AHA_ATTRIBUTES = [
     'statistics_power',
     'statistics_energy',
 ]
-AHA_RO_ATTRIBUTES = [
+SMARTHOME_RO_ATTRIBUTES = [
     'device_id',
     'manufacturer',
     'product_name',
@@ -224,7 +224,7 @@ AHA_RO_ATTRIBUTES = [
     'statistics_power',
     'statistics_energy',
 ]
-AHA_WO_ATTRIBUTES = [
+SMARTHOME_WO_ATTRIBUTES = [
     'set_target_temperature',
     'set_window_open',
     'set_hkr_boost',
@@ -236,7 +236,7 @@ AHA_WO_ATTRIBUTES = [
     'set_colortemperature',
     'switch_toggle',
 ]
-AHA_RW_ATTRIBUTES = [
+SMARTHOME_RW_ATTRIBUTES = [
     'target_temperature',
     'window_open',
     'hkr_boost',
@@ -258,6 +258,57 @@ AHA_STATS_ATTRIBUTES = [
     'statistics_voltage',
     'statistics_power',
     'statistics_energy',
+]
+SMARTHOME_REST_ATTRIBUTES = [
+    'manufacturer',
+    'product_name',
+    'fw_version',
+    'connected',
+    'device_name',
+    'set_target_temperature',
+    'target_temperature',
+    'current_temperature',
+    'temperature_reduced',
+    'temperature_comfort',
+    'set_window_open',
+    'window_open',
+    'windowopenactiveendtime',
+    'set_hkr_boost',
+    'hkr_boost',
+    'boostactiveendtime',
+    'summer_active',
+    'holiday_active',
+    'battery_low',
+    'battery_level',
+    'lock',
+    'device_lock',
+    'set_simpleonoff',
+    'simpleonoff',
+    'set_level',
+    'level',
+    'set_levelpercentage',
+    'levelpercentage',
+    'set_hue',
+    'hue',
+    'set_saturation',
+    'saturation',
+    'set_colortemperature',
+    'colortemperature',
+    'unmapped_hue',
+    'unmapped_saturation',
+    'color',
+    'hsv',
+    'color_mode',
+    'supported_color_mode',
+    'mapped',
+    'switch_state',
+    'switch_toggle',
+    'power',
+    'energy',
+    'voltage',
+    'humidity',
+    'alert_state',
+    'endpositionsset',
 ]
 TR064_ATTRIBUTES = [
     'uptime',

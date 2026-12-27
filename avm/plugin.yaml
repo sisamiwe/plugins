@@ -89,6 +89,14 @@ parameters:
         description:
             de: (optional) Aktiviert oder deaktiviert den Zugriff auf AVM Smarthome Geräte mit dem AHA HTTP Interface.
             en: (optional) Activates or deactivates access to AVM smarthome devices via AHA HTTP interface
+    avm_open_api:
+        type: bool
+        default: false
+        description:
+            de: (optional) Aktiviert oder deaktiviert den Zugriff auf AVM Smarthome Geräte mit der Smart Home REST API (ab FRITZ!OS 8.20). Werte, welche die REST API nicht liefert, werden weiterhin 
+                mit dem AHA HTTP Interface gelesen.
+            en: (optional) Activates or deactivates access to AVM smarthome devices via Smart Home REST API (FRITZ!OS 8.20 or later). Values not provided by the REST API are still read via AHA HTTP 
+                interface.
     log_entry_count:
         type: int
         default: 200
@@ -215,8 +223,8 @@ item_attributes:
             - set_temperature_reduced                   # ro   num  
             - set_temperature_comfort                   # ro   num  
             - firmware_version                          # ro   str  
-            # aha Attributes
-              # aha-device Attributes
+            # smarthome Attributes
+              # smarthome-device Attributes
             - device_id                                 # ro   str  
             - manufacturer                              # ro   str  
             - product_name                              # ro   str  
@@ -225,7 +233,7 @@ item_attributes:
             - device_name                               # ro   str  
             - tx_busy                                   # ro   bool 
             - device_functions                          # ro   list 
-              # aha-hkr Attributes
+              # smarthome-hkr Attributes
             - set_target_temperature                    # wo   num  
             - target_temperature                        # rw   num  
             - current_temperature                       # ro   num  
@@ -246,15 +254,15 @@ item_attributes:
             - lock                                      # ro   bool 
             - device_lock                               # ro   bool 
             - errorcode                                 # ro   num  
-              # aha-simpleonoff Attributes
+              # smarthome-simpleonoff Attributes
             - set_simpleonoff                           # wo   bool 
             - simpleonoff                               # rw   bool 
-              # aha-level Attributes
+              # smarthome-level Attributes
             - set_level                                 # wo   num  
             - level                                     # rw   num  
             - set_levelpercentage                       # wo   num  
             - levelpercentage                           # rw   num  
-              # aha-color Attributes
+              # smarthome-color Attributes
             - set_hue                                   # wo   num  
             - hue                                       # rw   num  
             - set_saturation                            # wo   num  
@@ -269,22 +277,22 @@ item_attributes:
             - supported_color_mode                      # ro   num  
             - fullcolorsupport                          # ro   bool 
             - mapped                                    # ro   bool 
-              # aha-switch Attributes
+              # smarthome-switch Attributes
             - switch_state                              # rw   bool 
             - switch_mode                               # ro   str  
             - switch_toggle                             # wo   bool 
-              # aha-powermeter Attributes
+              # smarthome-powermeter Attributes
             - power                                     # ro   num  
             - energy                                    # ro   num  
             - voltage                                   # ro   num  
-              # aha-humidity Attributes
+              # smarthome-humidity Attributes
             - humidity                                  # ro   num  
-              # aha-alarm Attributes
+              # smarthome-alarm Attributes
             - alert_state                               # ro   bool 
-              # aha-blind Attributes
+              # smarthome-blind Attributes
             - blind_mode                                # ro   str  
             - endpositionsset                           # ro   bool 
-              # aha-device Attributes
+              # smarthome-device Attributes
             - statistics_temp                           # ro   list 
             - statistics_hum                            # ro   list 
             - statistics_voltage                        # ro   list 
@@ -395,8 +403,8 @@ item_attributes:
             - siehe "temperature_reduced"
             - siehe "temperature_comfort"
             - siehe "fw_version"
-            # aha Attributes
-              # aha-device Attributes
+            # smarthome Attributes
+              # smarthome-device Attributes
             - Geräte -ID
             - Hersteller
             - Produktname
@@ -405,7 +413,7 @@ item_attributes:
             - Gerätename
             - Verbindung aktiv
             - Im Gerät vorhandene Funktionen
-              # aha-hkr Attributes
+              # smarthome-hkr Attributes
             - Soll-Temperatur Setzen
             - Soll-Temperatur (Status und Setzen)
             - Ist-Temperatur
@@ -426,15 +434,15 @@ item_attributes:
             - Tastensperre über UI/API aktiv
             - Tastensperre direkt am Gerät ein
             - Fehlercodes die der HKR liefert
-              # aha-simpleonoff Attributes
+              # smarthome-simpleonoff Attributes
             - Gerät/Aktor/Lampe an-/ausschalten
             - Gerät/Aktor/Lampe (Status und Setzen)
-              # aha-level Attributes
+              # smarthome-level Attributes
             - Level/Niveau von 0 bis 255 (Setzen)
             - Level/Niveau von 0 bis 255 (Setzen & Status)
             - Level/Niveau in Prozent von 0% bis 100% (Setzen)
             - Level/Niveau in Prozent von 0% bis 100% (Setzen & Status)
-              # aha-color Attributes
+              # smarthome-color Attributes
             - Hue mit Wertebereich von 0° bis 359° (Setzen)
             - Hue mit Wertebereich von 0° bis 359° (Status und Setzen)
             - Saturation mit Wertebereich von 0 bis 255 (Setzen)
@@ -449,22 +457,22 @@ item_attributes:
             - Unterstützer Farbmodus (1-HueSaturation-Mode; 4-Farbtemperatur-Mode)
             - Lampe unterstützt setunmappedcolor
             - von den Colordefaults abweichend zugeordneter HueSaturation-Wert gesetzt
-              # aha-switch Attributes
+              # smarthome-switch Attributes
             - Schaltzustand Steckdose (Status und Setzen)
             - Zeitschaltung oder manuell schalten
             - Schaltzustand umschalten (toggle)
-              # aha-powermeter Attributes
+              # smarthome-powermeter Attributes
             - Leistung in W (Aktualisierung alle 2 min)
             - absoluter Verbrauch seit Inbetriebnahme in Wh
             - Spannung in V (Aktualisierung alle 2 min)
-              # aha-humidity Attributes
+              # smarthome-humidity Attributes
             - Relative Luftfeuchtigkeit in % (FD440)
-              # aha-alarm Attributes
+              # smarthome-alarm Attributes
             - letzter übermittelter Alarmzustand
-              # aha-blind Attributes
+              # smarthome-blind Attributes
             - automatische Zeitschaltung oder manuell fahren
             - ist die Endlage für das Rollo konfiguriert
-              # aha-device Attributes
+              # smarthome-device Attributes
             - Wertestatistik für Temperatur
             - Wertestatistik für Feuchtigkeit
             - Wertestatistik für Spannung
@@ -512,10 +520,10 @@ item_attributes:
         type: str
         mandatory: false
         description:
-            de: (optional) Definition der AktorIdentifikationsNummer (AIN) Items vom avm_data_types für `AHA-Interface`. Nur für diese Items mandatory! Kann am Item selbst oder an einem bis zu 5 
+            de: (optional) Definition der AktorIdentifikationsNummer (AIN) Items vom avm_data_types für `Smarthome-Interface`. Nur für diese Items mandatory! Kann am Item selbst oder an einem bis zu 5
                 Ebenen darüber liegenden Item definiert werden; die nächstgelegene Definition gilt.
-            en: (optional) Definition of the ActorIdentificationNumber (AIN) for items of avm_data_types `AHA-Interface`. Only mandatory for these items! Can be defined at the item itself or at a 
-                parent item up to 5 levels above; the closest definition is used.
+            en: (optional) Definition of the ActorIdentificationNumber (AIN) for items of avm_data_types `Smarthome-Interface`. Only mandatory for these items! Can be defined at the item itself or at 
+                a parent item up to 5 levels above; the closest definition is used.
 
     avm_tam_index:
         type: int

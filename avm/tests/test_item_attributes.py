@@ -51,7 +51,7 @@ class TestItemAttributes(unittest.TestCase):
         valid_list = self.metadata['item_attributes'][master.ATTRIBUTE]['valid_list']
         self.assertEqual(valid_list, master.get_attrs())
         self.assertEqual(item_attributes.TR064_ATTRIBUTES, master.get_attrs(['tr064']))
-        self.assertEqual(item_attributes.AHA_ATTRIBUTES, master.get_attrs(['aha']))
+        self.assertEqual(item_attributes.SMARTHOME_ATTRIBUTES, master.get_attrs(['smarthome']))
 
 
 if __name__ == '__main__':

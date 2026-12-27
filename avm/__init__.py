@@ -34,6 +34,7 @@ from abc import ABC
 from enum import IntFlag
 from typing import Dict
 from typing import Literal, Tuple, Union, overload
+from urllib.parse import quote
 from xml.etree import ElementTree
 import lxml.etree as ET
 import requests
@@ -42,10 +43,7 @@ import urllib3
 from lib.model.smartplugin import SmartPlugin
 from .webif import WebInterface
 from .item_attributes import (
-    AHA_ATTRIBUTES,
-    AHA_RW_ATTRIBUTES,
     AHA_STATS_ATTRIBUTES,
-    AHA_WO_ATTRIBUTES,
     ALL_ATTRIBUTES_WRITEABLE,
     ALL_ATTRIBUTES_WRITEONLY,
     CALL_MONITOR_ATTRIBUTES,
@@ -56,6 +54,10 @@ from .item_attributes import (
     CALL_MONITOR_ATTRIBUTES_TRIGGER,
     DEFLECTION_ATTRIBUTES,
     HOST_ATTRIBUTES_CHILD,
+    SMARTHOME_ATTRIBUTES,
+    SMARTHOME_REST_ATTRIBUTES,
+    SMARTHOME_RW_ATTRIBUTES,
+    SMARTHOME_WO_ATTRIBUTES,
     TAM_ATTRIBUTES,
     TR064_ATTRIBUTES,
     TR064_RW_ATTRIBUTES,
@@ -172,6 +174,7 @@ class AVM(SmartPlugin):
         _use_tr064_backlist = self.get_parameter_value('tr064_item_blacklist')
         self._call_monitor = self.get_parameter_value('call_monitor')
         self._aha_http_interface = self.get_parameter_value('avm_home_automation')
+        self._rest_interface = self.get_parameter_value('avm_open_api')
         self._cycle = self.get_parameter_value('cycle')
         self.alive = False
         self._read_after_write_timers = {}
@@ -206,19 +209,20 @@ class AVM(SmartPlugin):
         # init FritzBoxConnector and the interfaces using its session
         self.connector = None
         self.fritz_home = None
-        if self._aha_http_interface:
+        if self._aha_http_interface or self._rest_interface:
             connector = FritzBoxConnector(_host, ssl, _verify, _username, _passwort, self.logger)
             try:
                 connector.login()
             except (FritzAuthorizationError, FritzHttpTimeoutError, FritzHttpInterfaceError) as e:
                 self.logger.warning(
-                    f'{e} occurred during establishing connection to FritzDevice via AHA-HTTP-Interface. Not connected.'
+                    f'{e} occurred during establishing connection to FritzDevice for smarthome devices. Not connected.'
                 )
                 connector.close()
             else:
                 self.connector = connector
-                self.fritz_home = FritzHome(connector, _log_entry_count, self)
-                self.logger.info('Connection to FritzDevice via AHA-HTTP-Interface established.')
+                fritz_home_class = FritzHomeRest if self._rest_interface else FritzHome
+                self.fritz_home = fritz_home_class(connector, _log_entry_count, self)
+                self.logger.info('Connection to FritzDevice for smarthome devices established.')
 
         # init Call Monitor
         if self._call_monitor and self.fritz_device and self.fritz_device.connected:
@@ -275,9 +279,9 @@ class AVM(SmartPlugin):
                 target='tr064', items=self.get_tr064_items(), fct=self.fritz_device.cyclic_item_update, offset=2
             )
 
-        if self._aha_http_interface and self.fritz_device and self.fritz_device.is_fritzbox() and self.fritz_home:
+        if self.fritz_home and self.fritz_device and self.fritz_device.is_fritzbox():
             create_cyclic_scheduler(
-                target='aha', items=self.get_aha_items(), fct=self.fritz_home.cyclic_item_update, offset=4
+                target='smarthome', items=self.get_smarthome_items(), fct=self.fritz_home.cyclic_item_update, offset=4
             )
 
         if self.monitoring_service:
@@ -302,7 +306,7 @@ class AVM(SmartPlugin):
             self.fritz_device = None
 
         if self.fritz_home:
-            self.scheduler_remove('poll_aha')
+            self.scheduler_remove('poll_smarthome')
             self.fritz_home = None
 
         if self.connector:
@@ -461,13 +465,13 @@ class AVM(SmartPlugin):
 
             return mac
 
-        def get_aha_index() -> bool:
+        def get_smarthome_index() -> bool:
             index = _get_item_ain()
             if index:
                 self.logger.debug(
                     f'Item {item.property.path} with avm device attribute and defined avm_ain={index} found; append to list.'
                 )
-                item_config.update({'interface': 'aha', 'index': index})
+                item_config.update({'interface': 'smarthome', 'index': index})
                 return True
             else:
                 self.logger.warning(
@@ -606,16 +610,21 @@ class AVM(SmartPlugin):
                 if not get_monitor_index():
                     return
 
-            # handle smarthome items using aha-interface
-            elif avm_data_type in AHA_ATTRIBUTES:
+            # handle smarthome items using the REST API or the AHA-HTTP-Interface
+            elif avm_data_type in SMARTHOME_ATTRIBUTES:
                 if self.fritz_home is None:
                     self.logger.warning(
-                        f'Items with avm attribute {avm_data_type!r} found, which needs aha-http-interface. This is not available/enabled for that plugin; Item will be ignored.'
+                        f'Items with avm attribute {avm_data_type!r} found, which needs the AHA-HTTP-Interface or the REST API. This is not available/enabled for that plugin; Item will be ignored.'
                     )
                     return
 
-                if not get_aha_index():
+                if not get_smarthome_index():
                     return
+
+                if self.fritz_home.rest_enabled and avm_data_type not in SMARTHOME_REST_ATTRIBUTES:
+                    self.logger.info(
+                        f'Item {item.property.path} uses {avm_data_type!r}, which is not part of the REST API; the AHA-HTTP-Interface will be used in addition.'
+                    )
 
                 if avm_data_type in AHA_STATS_ATTRIBUTES:
                     self.fritz_home.use_device_statistics = True
@@ -704,12 +713,12 @@ class AVM(SmartPlugin):
                         f'AVM TR064 Interface not activated or not available. Update for {avm_data_type} will not be executed.'
                     )
 
-            # handle items updated by AHA_ATTRIBUTES
-            elif avm_data_type in AHA_RW_ATTRIBUTES + AHA_WO_ATTRIBUTES:
+            # handle items updated by SMARTHOME_ATTRIBUTES
+            elif avm_data_type in SMARTHOME_RW_ATTRIBUTES + SMARTHOME_WO_ATTRIBUTES:
                 if self.fritz_home:
                     if self.debug_log:
                         self.logger.debug(
-                            f"Updated item={item.property.path} with avm_data_type={avm_data_type} identified as part of 'AHA_ATTRIBUTES'"
+                            f"Updated item={item.property.path} with avm_data_type={avm_data_type} identified as part of 'SMARTHOME_ATTRIBUTES'"
                         )
                     self.fritz_home.handle_updated_item(item, avm_data_type, readafterwrite)
                 else:
@@ -908,8 +917,8 @@ class AVM(SmartPlugin):
     def set_tam(self, tam_index: int = 0, new_enable: bool = False):
         return self.fritz_device.set_tam(tam_index, new_enable) if self.fritz_device else None
 
-    def get_aha_items(self):
-        return self.get_item_list(filter_key='interface', filter_value='aha')
+    def get_smarthome_items(self):
+        return self.get_item_list(filter_key='interface', filter_value='smarthome')
 
     def get_tr064_items(self):
         return self.get_item_list(filter_key='interface', filter_value='tr064')
@@ -2721,6 +2730,12 @@ class FritzHome:
     COLOR_TEMP_RANGE = {'min': 2700, 'max': 6500}
     HKR_TEMP_RANGE = {'min': 8, 'max': 28, 'discrete': {0: 253, 100: 254}}
 
+    # State of the REST API, see FritzHomeRest
+    rest_enabled = False
+    rest_active = False
+    rest_error = None
+    last_rest_request = None
+
     def __init__(self, connector: 'FritzBoxConnector', log_entry_count: int, plugin_instance):
         """
         Init the Class FritzHome
@@ -2872,7 +2887,7 @@ class FritzHome:
             f'handle_updated_item: item={item.property.path}, {avm_data_type=}, value={item()}, {readafterwrite=}'
         )
 
-        # define set method per avm_data_type // all avm_data_types of AHA_WO_ATTRIBUTES + AHA_RW_ATTRIBUTES must be defined here
+        # define set method per avm_data_type // all avm_data_types of SMARTHOME_WO_ATTRIBUTES + SMARTHOME_RW_ATTRIBUTES must be defined here
         _dispatcher = {
             'window_open': (self.set_window_open, {'seconds': item()}, self.get_window_open),
             'target_temperature': (self.set_target_temperature, {'temperature': item()}, self.get_target_temperature),
@@ -2891,7 +2906,7 @@ class FritzHome:
             'hsv': (self.set_hsv, {'hsv': item(), 'duration': 1, 'mapped': False}, self.get_hsv),
         }
 
-        # Remove "set_" prefix of AHA_WO_ATTRIBUTES Items:
+        # Remove "set_" prefix of SMARTHOME_WO_ATTRIBUTES Items:
         if avm_data_type.startswith('set_'):
             avm_data_type = avm_data_type[len('set_') :]
 
@@ -2922,7 +2937,11 @@ class FritzHome:
             )
 
     def item_list(self):
-        return self._plugin_instance.get_aha_items()
+        return self._plugin_instance.get_smarthome_items()
+
+    def get_item_source(self, item) -> str:
+        """Return the interface, which delivers the value of the item"""
+        return 'AHA'
 
     # request-related methods
 
@@ -3319,23 +3338,29 @@ class FritzHome:
 
         self.aha_request('sethkrtsoll', ain=ain, param={'param': temp})
 
+    @staticmethod
+    def _get_endtimestamp(seconds: Union[bool, int]) -> Union[int, None]:
+        """
+        Return the timestamp for the end of a timer, 0 to stop it or None for an invalid value
+
+        :param seconds: duration in seconds; True is equal to 12 hours
+        """
+        if not isinstance(seconds, int):
+            return None
+        if seconds is True:
+            seconds = 43200
+        return int(time.time() + seconds) if seconds > 0 else 0
+
     def set_window_open(self, ain, seconds):
         """
         Set windows open.
         """
-        endtimestamp = -1
-        if isinstance(seconds, bool):
-            endtimestamp = 0
-            if seconds:
-                endtimestamp = int(time.time() + 43200)
-        elif isinstance(seconds, int):
-            endtimestamp = 0
-            if seconds > 0:
-                endtimestamp = int(time.time() + seconds)
-        if endtimestamp >= 0:
-            return self.aha_request(
-                'sethkrwindowopen', ain=ain, param={'endtimestamp': endtimestamp}, result_type='int'
-            )
+        endtimestamp = self._get_endtimestamp(seconds)
+        if endtimestamp is not None:
+            return self._send_window_open(ain, endtimestamp)
+
+    def _send_window_open(self, ain: str, endtimestamp: int):
+        return self.aha_request('sethkrwindowopen', ain=ain, param={'endtimestamp': endtimestamp}, result_type='int')
 
     @NoAttributeError
     def get_window_open(self, ain: str):
@@ -3348,17 +3373,12 @@ class FritzHome:
         """
         Set the thermostate to boost.
         """
-        endtimestamp = -1
-        if isinstance(seconds, bool):
-            endtimestamp = 0
-            if seconds:
-                endtimestamp = int(time.time() + 43200)
-        elif isinstance(seconds, int):
-            endtimestamp = 0
-            if seconds > 0:
-                endtimestamp = int(time.time() + seconds)
-        if endtimestamp >= 0:
-            return self.aha_request(cmd='sethkrboost', ain=ain, param={'endtimestamp': endtimestamp}, result_type='int')
+        endtimestamp = self._get_endtimestamp(seconds)
+        if endtimestamp is not None:
+            return self._send_boost(ain, endtimestamp)
+
+    def _send_boost(self, ain: str, endtimestamp: int):
+        return self.aha_request('sethkrboost', ain=ain, param={'endtimestamp': endtimestamp}, result_type='int')
 
     @NoKeyOrAttributeError
     def get_boost(self, ain: str):
@@ -3657,20 +3677,20 @@ class FritzHome:
 
         self.logger.debug(f'set_color called with mapped={mapped} and hs: {hue}, {saturation}')
 
-        param = {'hue': hue, 'saturation': saturation, 'duration': duration}
-
         # special mode for white color (hue=0, saturation=0):
         if (hue == 0) and (saturation == 0):
             self.logger.debug('set_color, warm white color selected')
             return self.set_color_temp(ain, temperature=self.COLOR_TEMP_RANGE['min'], duration=1)
 
-        if mapped:
-            result = self.aha_request('setcolor', ain=ain, param=param, result_type='int')
-        else:
-            result = self.aha_request('setunmappedcolor', ain=ain, param=param, result_type='int')
+        result = self._send_color(ain, hue, saturation, duration, mapped)
 
         self.logger.debug(f'set_color in mapped={mapped} with result={result}')
         return result
+
+    def _send_color(self, ain: str, hue: int, saturation: int, duration: int, mapped: bool):
+        param = {'hue': hue, 'saturation': saturation, 'duration': duration}
+        cmd = 'setcolor' if mapped else 'setunmappedcolor'
+        return self.aha_request(cmd, ain=ain, param=param, result_type='int')
 
     @NoKeyOrAttributeError
     def get_color(self, ain: str) -> list:
@@ -3789,8 +3809,10 @@ class FritzHome:
                 f'set_color_temp: temperature value must be between {self.COLOR_TEMP_RANGE["min"]} and {self.COLOR_TEMP_RANGE["max"]}; temperature will be set to {temperature}'
             )
 
-        param = {'temperature': int(temperature), 'duration': int(duration) * 10}
+        return self._send_color_temp(ain, int(temperature), int(duration) * 10)
 
+    def _send_color_temp(self, ain: str, temperature: int, duration: int):
+        param = {'temperature': temperature, 'duration': duration}
         return self.aha_request('setcolortemperature', ain=ain, param=param, result_type='int')
 
     # Template-related methods
@@ -3958,7 +3980,8 @@ class FritzHome:
             self.logger = logging.getLogger(__name__)
 
             self.ain = ''
-            self._functionsbitmask = None
+            self.name = ''
+            self._functionsbitmask = 0
             self.device_functions = []
 
             if fritz is None:
@@ -4724,6 +4747,488 @@ class FritzHome:
 
         def update_from_node(self, node):
             super()._update_from_node(node)
+            # devices added by the REST API get their functions with the first update by the AHA-HTTP Interface
+            if not self.device_functions:
+                self._update_device_functions()
+
+
+class FritzHomeRest(FritzHome):
+    """
+    Fritzhome object to communicate with the device via the Smart Home REST API (FRITZ!OS 8.20 or later).
+
+    The values are written to the same device objects, which are used by the AHA-HTTP Interface. The AHA-HTTP Interface is
+    requested in addition, if an item needs a value not delivered by the REST API, and replaces the REST API, if that is not
+    available.
+
+    Definition: https://fritz.support/resources/SmarthomeRestApiFRITZOS85.yaml
+    """
+
+    OVERVIEW_ROUTE = '/api/v0/smarthome/overview'
+    UNITS_ROUTE = f'{OVERVIEW_ROUTE}/units'
+
+    # waiting time in seconds before the next try, if the device refuses the request (e.g. not supported or missing rights)
+    RETRY_DELAY = 600
+
+    # alerts, which do not represent an active alert
+    INACTIVE_ALERTS = ('none', 'closed')
+
+    COLOR_MODES = {'hueSaturation': 1, 'temperature': 4}
+    TEMPERATURE_MODES = {'off': 126.5, 'on': 127.0}
+
+    rest_enabled = True
+
+    def __init__(self, connector: 'FritzBoxConnector', log_entry_count: int, plugin_instance):
+        super().__init__(connector, log_entry_count, plugin_instance)
+        self._units: Dict[str, dict] = {}  # units of the last overview by ain
+        self._rest_values: Dict[str, dict] = {}  # values of the last overview by ain and avm_data_type
+        self._ains_requested_by_aha: set = set()
+        self._next_rest_try = 0.0
+
+    # item-related methods
+
+    def get_item_source(self, item) -> str:
+        """Return the interface, which delivers the value of the item"""
+        item_config = self._plugin_instance.get_item_config(item)
+        avm_data_type = self._get_value_name(item_config['avm_data_type'])
+        return 'REST' if avm_data_type in self._rest_values.get(item_config['index'], {}) else 'AHA'
+
+    @staticmethod
+    def _get_value_name(avm_data_type: str) -> str:
+        """Return the avm_data_type holding the value of a write only avm_data_type"""
+        if avm_data_type == 'switch_toggle':
+            return 'switch_state'
+        return avm_data_type[len('set_') :] if avm_data_type.startswith('set_') else avm_data_type
+
+    # request-related methods
+
+    def _rest_request(self, method: str, route: str, body: Union[dict, None] = None):
+        """
+        Send a request to the REST API
+
+        Raises FritzHttpTimeoutError or FritzHttpInterfaceError if the device is not reachable or has an internal error.
+        Raises FritzAuthorizationError if the Session ID is not accepted or the user has no rights.
+        Raises FritzHttpRequestError if the device refuses the request.
+
+        :param method: HTTP method
+        :param route: route to be requested
+        :param body: content to be sent as json
+        :return: response with status code 2xx
+        """
+
+        def send(sid):
+            return self.connector.session.request(
+                method,
+                f'{self.connector.prefixed_host}{route}',
+                headers={'Authorization': f'AVM-SID {sid}'},
+                json=body,
+                verify=self.connector.verify,
+                timeout=self._timeout,
+            )
+
+        try:
+            sid = self.connector.sid
+            response = send(sid)
+            if response.status_code in (401, 403):
+                response = send(self.connector.renew_sid(sid))
+        except requests.exceptions.Timeout:
+            raise FritzHttpTimeoutError('REST request timed out.') from None
+        except requests.exceptions.RequestException as e:
+            raise FritzHttpInterfaceError(f'REST request failed: {type(e).__name__}') from None
+
+        status_code = response.status_code
+        if 200 <= status_code < 300:
+            return response
+        if status_code in (401, 403):
+            raise FritzAuthorizationError(f'REST request not authorized, status code {status_code}')
+        if 400 <= status_code < 500:
+            raise FritzHttpRequestError(
+                f'REST request refused, status code {status_code}{self._get_error_codes(response)}'
+            )
+        raise FritzHttpInterfaceError(
+            f'REST request failed, status code {status_code}{self._get_error_codes(response)}'
+        )
+
+    @staticmethod
+    def _get_error_codes(response) -> str:
+        """Return the error codes of the response as text"""
+        try:
+            return f', error codes {[error["code"] for error in response.json()["errors"]]}'
+        except (ValueError, KeyError, TypeError):
+            return ''
+
+    def _get_overview(self) -> Union[dict, None]:
+        """Get the overview of all smarthome entities or None, if the REST API is not available"""
+        if time.time() < self._next_rest_try:
+            return None
+
+        try:
+            response = self._rest_request('GET', self.OVERVIEW_ROUTE)
+            try:
+                overview = response.json()
+            except ValueError:
+                overview = None
+            if not isinstance(overview, dict) or not isinstance(overview.get('units'), list):
+                raise FritzHttpRequestError('REST response does not contain a list of units')
+        except (FritzHttpTimeoutError, FritzHttpInterfaceError) as e:
+            self._set_rest_error(str(e))
+            return None
+        except (FritzAuthorizationError, FritzHttpRequestError) as e:
+            self._next_rest_try = time.time() + self.RETRY_DELAY
+            self._set_rest_error(str(e))
+            return None
+
+        self.last_rest_request = response.text
+        if not self.rest_active:
+            self.logger.info('REST API is available and will be used for smarthome devices.')
+        self.rest_active = True
+        self.rest_error = None
+        return overview
+
+    def _set_rest_error(self, error: str):
+        """Remember that the REST API is not available; the same error is logged as warning just once"""
+        log = self.logger.debug if error == self.rest_error else self.logger.warning
+        log(f'{error}. AHA-HTTP-Interface is used instead of the REST API.')
+        self.rest_active = False
+        self.rest_error = error
+        self._units = {}
+        self._rest_values = {}
+
+    # device-related methods
+
+    def update_devices(self):
+        """
+        Updating devices respective dictionary using the REST API and, if needed, the AHA-HTTP Interface
+        """
+        overview = self._get_overview()
+        if overview is None:
+            return super().update_devices()
+
+        devices = {device['UID']: device for device in overview.get('devices') or [] if device.get('UID')}
+        units = {}
+        values = {}
+        # some devices have an own ain in addition to their units
+        for uid, device in devices.items():
+            values[device.get('ain') or uid] = self._get_device_values(device)
+        for unit in overview['units']:
+            ain = unit.get('ain') or unit.get('UID')
+            if ain:
+                device = devices.get(unit.get('deviceUid') or unit.get('parentUid'), {})
+                units[ain] = unit
+                values[ain] = self._get_device_values(device) | self._get_unit_values(unit)
+
+        if self._is_aha_needed(values) and super().update_devices():
+            self._ains_requested_by_aha = set(values)
+
+        for ain, unit_values in values.items():
+            device = self._devices.get(ain)
+            if device is None:
+                self.logger.info(f"Adding new Device '{ain}'")
+                device = FritzHome.FritzhomeDevice(self)
+                device.ain = ain
+                self._devices[ain] = device
+            for name, value in unit_values.items():
+                setattr(device, name, value)
+            device.name = device.device_name or ''
+
+        self._units = units
+        self._rest_values = values
+        return True
+
+    def _is_aha_needed(self, values: Dict[str, dict]) -> bool:
+        """
+        Check, if the AHA-HTTP Interface has to be requested in addition
+
+        This is the case for new devices to get all of their properties and for items with a value not contained in the
+        response of the REST API.
+        """
+        if not self._ains_requested_by_aha.issuperset(values):
+            return True
+
+        for item in self.item_list():
+            item_config = self._plugin_instance.get_item_config(item)
+            avm_data_type = item_config['avm_data_type']
+            if avm_data_type in ALL_ATTRIBUTES_WRITEONLY or avm_data_type in AHA_STATS_ATTRIBUTES:
+                continue
+            if item_config['avm_data_cycle'] == 0 and self.initial_read_done:
+                continue
+            if avm_data_type not in values.get(item_config['index'], {}):
+                return True
+        return False
+
+    @staticmethod
+    def _get_device_values(device: dict) -> dict:
+        """Transform a device of the REST API to values by avm_data_type"""
+        values = {
+            'device_name': device.get('name'),
+            'manufacturer': device.get('manufacturer'),
+            'product_name': device.get('productName'),
+            'fw_version': device.get('firmwareVersion'),
+            'connected': device.get('isConnected'),
+            'battery_low': device.get('isBatteryLow'),
+        }
+        if device.get('batteryState') == 'known':
+            values['battery_level'] = device.get('batteryValue')
+        return {name: value for name, value in values.items() if value is not None}
+
+    def _get_unit_values(self, unit: dict) -> dict:
+        """Transform a unit of the REST API to values by avm_data_type in the units of the AHA-HTTP Interface"""
+
+        # values of an interface can be outdated or default values, if its state is not valid
+        interfaces = {
+            name: interface
+            for name, interface in (unit.get('interfaces') or {}).items()
+            if isinstance(interface, dict) and interface.get('state') == 'valid'
+        }
+        on_off = interfaces.get('onOffInterface', {})
+        thermostat = interfaces.get('thermostatInterface', {})
+        multimeter = interfaces.get('multimeterInterface', {})
+        window_open = thermostat.get('windowOpenMode') or {}
+        boost = thermostat.get('boost') or {}
+        connected = unit.get('isConnected')
+        active = on_off.get('active')
+
+        values = {
+            'device_name': unit.get('name'),
+            'connected': connected,
+            'simpleonoff': active,
+            'switch_state': active,
+            'lock': on_off.get('isLockedDeviceApi', thermostat.get('isLockedDeviceApi')),
+            'device_lock': on_off.get('isLockedDeviceLocal', thermostat.get('isLockedDeviceLocal')),
+            'current_temperature': interfaces.get('temperatureInterface', {}).get('celsius'),
+            'humidity': interfaces.get('humidityInterface', {}).get('relativeHumidity'),
+            'energy': multimeter.get('energy'),
+            'target_temperature': self._get_mode_temperature(thermostat.get('setPointTemperature')),
+            'temperature_comfort': self._get_mode_temperature(thermostat.get('comfortTemperature')),
+            'temperature_reduced': self._get_mode_temperature(thermostat.get('reducedTemperature')),
+            'window_open': window_open.get('enabled'),
+            'windowopenactiveendtime': window_open.get('endTime'),
+            'hkr_boost': boost.get('enabled'),
+            'boostactiveendtime': boost.get('endTime'),
+            'holiday_active': thermostat.get('isHolidayActive'),
+            'summer_active': thermostat.get('isSummertimeActive'),
+        }
+
+        # raw values in 0.001W, 0.001V and 0.001A
+        for name in ('power', 'voltage', 'current'):
+            if multimeter.get(name) is not None:
+                values[name] = multimeter[name] / 1000
+
+        alert = interfaces.get('alertInterface', {})
+        alerts = [entry for entry in alert.get('alerts', alert.get('alert')) or [] if entry != 'unknown']
+        if alerts:
+            values['alert_state'] = any(entry not in self.INACTIVE_ALERTS for entry in alerts)
+
+        blind_state = interfaces.get('blindInterface', {}).get('blindState')
+        if blind_state in ('endPositionConfigured', 'endPositionNotConfigured'):
+            values['endpositionsset'] = blind_state == 'endPositionConfigured'
+
+        percentage = interfaces.get('levelControlInterface', {}).get('level')
+        if percentage is not None:
+            # Set Level to zero for consistency, if light is off
+            values['levelpercentage'] = 0 if active is False else percentage
+            values['level'] = round(values['levelpercentage'] * self.LEVEL_RANGE['max'] / 100)
+
+        values.update(self._get_color_values(interfaces.get('colorControlInterface', {}), values.get('level', 0)))
+
+        # same behaviour as AHA-HTTP Interface for devices not connected
+        if connected is False:
+            all_interfaces = unit.get('interfaces') or {}
+            if 'onOffInterface' in all_interfaces:
+                values['simpleonoff'] = False
+            if 'levelControlInterface' in all_interfaces:
+                values['level'] = values['levelpercentage'] = 0
+
+        return {name: value for name, value in values.items() if value is not None}
+
+    def _get_color_values(self, color_control: dict, level: int) -> dict:
+        """Transform the interface for colors to values by avm_data_type"""
+        if not color_control:
+            return {}
+
+        values = {
+            'color_mode': self.COLOR_MODES.get(color_control.get('currentColorMode')),
+            'colortemperature': color_control.get('colorTemperature'),
+        }
+
+        supported_modes = color_control.get('supportedColorModes')
+        if supported_modes:
+            values['supported_color_mode'] = sum(self.COLOR_MODES.get(mode, 0) for mode in set(supported_modes))
+
+        hs_color = color_control.get('hsColor') or {}
+        hue, saturation = hs_color.get('hue'), hs_color.get('saturation')
+        if hue is not None and saturation is not None:
+            # hue and saturation are the values of the color palette, if the color is part of it
+            preset = color_control.get('activeHsColorPreset') or {}
+            values['mapped'] = 'hueFromPalette' in preset
+            values['unmapped_hue'], values['unmapped_saturation'] = hue, saturation
+            values['hue'] = preset.get('hueFromPalette', hue)
+            values['saturation'] = preset.get('saturationFromPalette', saturation)
+            values['color'] = [values['hue'], values['saturation']]
+            values['hsv'] = [*values['color'], level]
+        return values
+
+    def _get_mode_temperature(self, temperature: Union[dict, None]) -> Union[float, None]:
+        """Return the temperature; on and off are represented by the values of the AHA-HTTP Interface"""
+        if not temperature:
+            return None
+        if temperature.get('mode') == 'temperature':
+            celsius = temperature.get('celsius')
+            return None if celsius is None else float(celsius)
+        return self.TEMPERATURE_MODES.get(temperature.get('mode'))
+
+    # methods to change units
+
+    def _has_rest_interface(self, ain: str, interface: str) -> bool:
+        """Check, if the interface of the unit can be controlled by the REST API"""
+        return interface in ((self._units.get(ain) or {}).get('interfaces') or {})
+
+    def _put_unit(self, ain: str, interfaces: Dict[str, dict]) -> bool:
+        """
+        Change interfaces of a unit
+
+        :param ain: ain of the unit
+        :param interfaces: values to be set by name of the interface
+        :return: True, if the device accepted the values
+        """
+        uid = self._units[ain].get('UID') or ain
+        body = {'interfaces': {name: {'state': 'valid', **values} for name, values in interfaces.items()}}
+        try:
+            self._rest_request('PUT', f'{self.UNITS_ROUTE}/{quote(uid, safe="")}', body)
+        except (FritzAuthorizationError, FritzHttpTimeoutError, FritzHttpInterfaceError, FritzHttpRequestError) as e:
+            self.logger.warning(f"Error '{e}' occurred during setting {interfaces} of unit with AIN={ain}")
+            return False
+        return True
+
+    def _read_rest_value(self, ain: str, avm_data_type: str):
+        """Return the current value of the device or None, if it is not delivered by the REST API"""
+        self.update_devices()
+        return self._rest_values.get(ain, {}).get(avm_data_type)
+
+    # switch-related commands
+
+    def get_switch_state(self, ain: str):
+        value = self._read_rest_value(ain, 'switch_state')
+        return super().get_switch_state(ain) if value is None else value
+
+    def set_switch_state_on(self, ain: str):
+        if not self._has_rest_interface(ain, 'onOffInterface'):
+            return super().set_switch_state_on(ain)
+        return self._put_unit(ain, {'onOffInterface': {'active': True}})
+
+    def set_switch_state_off(self, ain: str):
+        if not self._has_rest_interface(ain, 'onOffInterface'):
+            return super().set_switch_state_off(ain)
+        return self._put_unit(ain, {'onOffInterface': {'active': False}})
+
+    def set_switch_state_toggle(self, ain: str):
+        # the REST API has no toggle command, so the current state is needed
+        value = self._read_rest_value(ain, 'switch_state')
+        if value is None:
+            return super().set_switch_state_toggle(ain)
+        return self._put_unit(ain, {'onOffInterface': {'active': not value}})
+
+    def set_state_on(self, ain):
+        if not self._has_rest_interface(ain, 'onOffInterface'):
+            return super().set_state_on(ain)
+        return self._put_unit(ain, {'onOffInterface': {'active': True}})
+
+    def set_state_off(self, ain):
+        if not self._has_rest_interface(ain, 'onOffInterface'):
+            return super().set_state_off(ain)
+        return self._put_unit(ain, {'onOffInterface': {'active': False}})
+
+    def set_state_toggle(self, ain: str):
+        value = self._read_rest_value(ain, 'simpleonoff')
+        if value is None:
+            return super().set_state_toggle(ain)
+        return self._put_unit(ain, {'onOffInterface': {'active': not value}})
+
+    # thermostat-related methods
+
+    def get_target_temperature(self, ain):
+        value = self._read_rest_value(ain, 'target_temperature')
+        return super().get_target_temperature(ain) if value is None else value
+
+    def set_target_temperature(self, ain: str, temperature: float):
+        """
+        Set the thermostate target temperature in steps of 0.5 °C; lower values switch it off, higher values switch it on
+        """
+        if not self._has_rest_interface(ain, 'thermostatInterface'):
+            return super().set_target_temperature(ain, temperature)
+
+        celsius = int(float(temperature) * 2) / 2
+        if celsius < self.HKR_TEMP_RANGE['min']:
+            set_point = {'mode': 'off'}
+        elif celsius > self.HKR_TEMP_RANGE['max']:
+            set_point = {'mode': 'on'}
+        else:
+            set_point = {'mode': 'temperature', 'celsius': celsius}
+        return self._put_unit(ain, {'thermostatInterface': {'setPointTemperature': set_point}})
+
+    def _send_window_open(self, ain: str, endtimestamp: int):
+        if not self._has_rest_interface(ain, 'thermostatInterface'):
+            return super()._send_window_open(ain, endtimestamp)
+        return self._put_unit(ain, {'thermostatInterface': {'windowOpenMode': self._get_timer(endtimestamp)}})
+
+    def _send_boost(self, ain: str, endtimestamp: int):
+        if not self._has_rest_interface(ain, 'thermostatInterface'):
+            return super()._send_boost(ain, endtimestamp)
+        return self._put_unit(ain, {'thermostatInterface': {'boost': self._get_timer(endtimestamp)}})
+
+    @staticmethod
+    def _get_timer(endtimestamp: int) -> dict:
+        return {'enabled': True, 'endTime': endtimestamp} if endtimestamp else {'enabled': False}
+
+    # Level/Dimmer-related methods
+
+    def set_level(self, ain: str, level: int):
+        """
+        Set level/brightness/height in range 0-255; the REST API just knows percentages
+        """
+        if not self._has_rest_interface(ain, 'levelControlInterface'):
+            return super().set_level(ain, level)
+
+        percentage = round(level * 100 / self.LEVEL_RANGE['max'])
+        if level > 0:
+            # do not switch off due to rounding
+            percentage = max(percentage, 1)
+        return self.set_level_percentage(ain, percentage)
+
+    def set_level_percentage(self, ain: str, level: int):
+        """
+        Set level/brightness/height in range 0-100
+        """
+        if not self._has_rest_interface(ain, 'levelControlInterface'):
+            return super().set_level_percentage(ain, level)
+
+        percentage = int(clamp(level, self.LEVEL_PERCENTAGE_RANGE['min'], self.LEVEL_PERCENTAGE_RANGE['max']))
+        if percentage != int(level):
+            self.logger.warning(f'set_level_percentage: value {level} is out of range; it will be set to {percentage}')
+
+        interfaces = {'levelControlInterface': {'level': percentage}}
+        # the device does not switch on or off automatically
+        if self._has_rest_interface(ain, 'onOffInterface') and bool(percentage) != bool(self.get_state(ain)):
+            interfaces['onOffInterface'] = {'active': bool(percentage)}
+        return self._put_unit(ain, interfaces)
+
+    def _set_blind_state(self, ain: str, state: str) -> None:
+        if not self._has_rest_interface(ain, 'blindInterface'):
+            return super()._set_blind_state(ain, state)
+        action = {'open': 'moveUp', 'close': 'moveDown', 'stop': 'stop'}[state]
+        self._put_unit(ain, {'blindInterface': {'blindAction': action}})
+
+    # Color-related methods
+
+    def _send_color(self, ain: str, hue: int, saturation: int, duration: int, mapped: bool):
+        # the REST API does not support a duration
+        if not self._has_rest_interface(ain, 'colorControlInterface'):
+            return super()._send_color(ain, hue, saturation, duration, mapped)
+        return self._put_unit(ain, {'colorControlInterface': {'hsColor': {'hue': hue, 'saturation': saturation}}})
+
+    def _send_color_temp(self, ain: str, temperature: int, duration: int):
+        if not self._has_rest_interface(ain, 'colorControlInterface'):
+            return super()._send_color_temp(ain, temperature, duration)
+        return self._put_unit(ain, {'colorControlInterface': {'colorTemperature': temperature}})
 
 
 class Callmonitor:
