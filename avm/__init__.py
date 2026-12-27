@@ -33,7 +33,7 @@ import functools
 from abc import ABC
 from enum import IntFlag
 from typing import Dict
-from typing import Literal, Tuple, Union, overload
+from typing import Tuple, Union
 from urllib.parse import quote
 from xml.etree import ElementTree
 import lxml.etree as ET
@@ -2737,6 +2737,15 @@ class FritzHome:
     COLOR_TEMP_RANGE = {'min': 2700, 'max': 6500}
     HKR_TEMP_RANGE = {'min': 8, 'max': 28, 'discrete': {0: 253, 100: 254}}
 
+    # Element and scale of the statistics by avm_data_type
+    STATISTICS = {
+        'statistics_temp': ('temperature', 10),  # raw value in 0.1°C
+        'statistics_hum': ('humidity', 1),  # raw value in percent
+        'statistics_voltage': ('voltage', 1000),  # raw value in 0.001V
+        'statistics_power': ('power', 100),  # raw value in 0.01W
+        'statistics_energy': ('energy', 1),  # raw value in 1Wh
+    }
+
     # State of the REST API, see FritzHomeRest
     rest_enabled = False
     rest_active = False
@@ -3190,81 +3199,48 @@ class FritzHome:
             self.logger.error(f'Unexpected statistics response type: {type(statistics).__name__}.')
         return None
 
-    @overload
-    def get_device_statistics_serie(
-        self, ain: str, func: Literal['temperature', 'humidity', 'voltage', 'power', 'energy']
-    ) -> Union[list, None]: ...
-
-    @overload
-    def get_device_statistics_serie(
-        self, ain: str, func: Literal['powermeter']
-    ) -> Union[Tuple[Union[list, None], Union[list, None], Union[list, None]], None]: ...
-
-    @overload
-    def get_device_statistics_serie(
-        self, ain: str, func: Union[str, None] = None
-    ) -> Union[list, Tuple[Union[list, None], Union[list, None], Union[list, None]], None]: ...
-
-    def get_device_statistics_serie(self, ain: str, func: Union[str, None] = None):
+    def get_device_statistics_series(self, ain: str) -> Union[Dict[str, list], None]:
         """
-        Get device statistics of device as list of lists for smartvisu like [[timestamp1, value1], [timestamp2, value2], ...]
+        Get device statistics of device by avm_data_type
+
+        Each serie is a list of lists for smartvisu like [[timestamp1, value1], [timestamp2, value2], ...]
         """
 
         dom = self.get_device_statistics(ain)
         if dom is None:
             return None
 
-        def get_series(dom: ElementTree.Element, _func: str):
-            element = dom.find(_func)
-            if element is not None:
-                stats = element.find('stats')
-                if stats is not None:
-                    series = []
-                    count = to_int(stats.attrib.get('count'))
-                    grid = to_int(stats.attrib.get('grid'))
-                    if self.device_statistics_min_grid == 0 or grid < self.device_statistics_min_grid:
-                        self.device_statistics_min_grid = grid
-                    datatime = to_int(stats.attrib.get('datatime'))
-                    raw_values_text = stats.text
-                    if not raw_values_text:
-                        return None
-                    raw_values = raw_values_text.split(',')
-                    raw_values = list(map(to_int, raw_values))
-                    values = [val / scales[_func] for val in raw_values]
-                    for value in values:
-                        count -= 1
-                        series.append([datatime - count * grid, value])
-                    return series
+        series = {}
+        for avm_data_type, (name, scale) in self.STATISTICS.items():
+            # just the first statistic is used, if there are several ones with different grids
+            stats = dom.find(f'{name}/stats')
+            if stats is None or not stats.text:
+                continue
 
-        scales = {
-            'temperature': 10,  # Die Genauigkeit/Einheit der <temperature>-Werte ist 0,1°C.
-            'voltage': 1000,  # Die Genauigkeit/Einheit der <voltage>-Werte ist 0,001V.
-            'power': 100,  # Die Genauigkeit/Einheit der <power>-Werte ist 0,01W.
-            'energy': 1,  # Die Genauigkeit/Einheit der <energy>-Werte ist 1 Wh.
-            'humidity': 1,  # Die Genauigkeit/Einheit der <humidity>-Werte ist Prozent.
-        }
+            count = to_int(stats.attrib.get('count'))
+            grid = to_int(stats.attrib.get('grid'))
+            datatime = to_int(stats.attrib.get('datatime'))
+            if self.device_statistics_min_grid == 0 or grid < self.device_statistics_min_grid:
+                self.device_statistics_min_grid = grid
 
-        if func in ['temperature', 'humidity', 'voltage', 'power', 'energy']:
-            return get_series(dom, func)
-
-        elif func == 'powermeter':
-            stats_voltage = get_series(dom, 'voltage')
-            stats_power = get_series(dom, 'power')
-            stats_energy = get_series(dom, 'energy')
-            return stats_voltage, stats_power, stats_energy
+            # unknown values are represented by '-'
+            series[avm_data_type] = [
+                [datatime - (count - index) * grid, to_int(value) / scale]
+                for index, value in enumerate(stats.text.split(','), start=1)
+                if value.strip() != '-'
+            ]
+        return series
 
     def add_device_statistics_to_devices(self):
-        """Add device statistics to self._devices"""
+        """Add device statistics to the devices, which are used by items for statistics"""
+
+        item_configs = [self._plugin_instance.get_item_config(item) for item in self.item_list()]
+        ains = {config['index'] for config in item_configs if config['avm_data_type'] in AHA_STATS_ATTRIBUTES}
 
         for device in self.get_devices():
-            if device.has_temperature_sensor:
-                device.statistics_temp = self.get_device_statistics_serie(ain=device.ain, func='temperature')
-            elif device.has_humidity_sensor:
-                device.statistics_hum = self.get_device_statistics_serie(ain=device.ain, func='humidity')
-            elif device.has_powermeter:
-                statistics = self.get_device_statistics_serie(ain=device.ain, func='powermeter')
-                if statistics is not None:
-                    device.statistics_voltage, device.statistics_power, device.statistics_energy = statistics
+            if device.ain in ains:
+                for avm_data_type, serie in (self.get_device_statistics_series(device.ain) or {}).items():
+                    setattr(device, avm_data_type, serie)
 
     # switch-related commands
 
