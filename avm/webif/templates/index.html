@@ -436,16 +436,12 @@
         {% if call_monitor_items %}
             {% for item in call_monitor_items %}
                 {% set item_id = item.id() %}
-                {% if p.get_instance_name() %}
-                    {% set instance_key = "avm_data_type@"+p.get_instance_name() %}
-                {% else %}
-                    {% set instance_key = "avm_data_type" %}
-                {% endif %}
+                {% set item_config = p.get_item_config(item) %}
                 <tr>
                     <td></td>
                     <td class="py-1">{{ item_id }}</td>
                     <td class="py-1">{{ item.property.type }}</td>
-                    <td class="py-1">{{ item.conf[instance_key]}}</td>
+                    <td class="py-1">{{ item_config['avm_data_type'] }}</td>
                     <td class="py-1" id="{{ item_id }}_call_value">
                         {% if item.property.value == True or item.property.value == False %}
                             {{ item.property.value|lower }}
