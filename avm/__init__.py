@@ -1334,6 +1334,9 @@ class FritzDevice:
 
         current_time = int(time.time())
 
+        # values read in the meantime by other functions are outdated
+        self._clear_data_cache()
+
         # iterate over items and get data
         item_count = 0
         for item in self.item_list():
@@ -1764,14 +1767,17 @@ class FritzDevice:
         }
 
         link2 = {
-            'tam_total_message_number': ('get_tam_message_count', {'count_type': 'total'}),
-            'tam_new_message_number': ('get_tam_message_count', {'count_type': 'new'}),
-            'tam_old_message_number': ('get_tam_message_count', {'count_type': 'old'}),
+            'tam_total_message_number': (
+                'get_tam_message_count',
+                {'count_type': 'total', 'enforce_read': enforce_read},
+            ),
+            'tam_new_message_number': ('get_tam_message_count', {'count_type': 'new', 'enforce_read': enforce_read}),
+            'tam_old_message_number': ('get_tam_message_count', {'count_type': 'old', 'enforce_read': enforce_read}),
             'wlan_total_associates': ('wlan_devices_count', None),
-            'hosts_info': ('get_hosts_dict', None),
-            'hosts_count': ('get_hosts_count', None),
+            'hosts_info': ('get_hosts_dict', {'enforce_read': enforce_read}),
+            'hosts_count': ('get_hosts_count', {'enforce_read': enforce_read}),
             'mesh_topology': ('get_mesh_topology', None),
-            'device_vpn': ('get_host_vpn', None),
+            'device_vpn': ('get_host_vpn', {'enforce_read': enforce_read}),
         }
 
         # turn data to True if string is as listed
@@ -1797,17 +1803,17 @@ class FritzDevice:
             client = 'client_igd'
 
         if vpn_identifier and avm_data_type == 'device_vpn':
-            return self.get_host_vpn(vpn_identifier=vpn_identifier)
+            return self.get_host_vpn(vpn_identifier=vpn_identifier, enforce_read=enforce_read)
         if avm_data_type == 'network_device' and vpn_identifier:
-            local_active = self.is_host_active(index) if index is not None else False
-            return bool(local_active or self.get_host_vpn(vpn_identifier=vpn_identifier))
+            local_active = self.is_host_active(index, enforce_read) if index is not None else False
+            return bool(local_active or self.get_host_vpn(vpn_identifier=vpn_identifier, enforce_read=enforce_read))
         if avm_data_type == 'device_connection_type' and vpn_identifier:
-            local_active = self.is_host_active(index) if index is not None else False
-            if not local_active and self.get_host_vpn(vpn_identifier=vpn_identifier):
+            local_active = self.is_host_active(index, enforce_read) if index is not None else False
+            if not local_active and self.get_host_vpn(vpn_identifier=vpn_identifier, enforce_read=enforce_read):
                 return 'VPN'
         if avm_data_type == 'device_connection_location':
-            local_active = self.is_host_active(index) if index is not None else False
-            remote_active = self.get_host_vpn(index=index, vpn_identifier=vpn_identifier)
+            local_active = self.is_host_active(index, enforce_read) if index is not None else False
+            remote_active = self.get_host_vpn(index=index, vpn_identifier=vpn_identifier, enforce_read=enforce_read)
             if local_active:
                 return 'local'
             if remote_active:
@@ -2390,9 +2396,9 @@ class FritzDevice:
         if tamlist_url:
             return request_response_to_xml(self._request(tamlist_url, self._timeout, self.verify))
 
-    def get_tam_message_count(self, index: int = 0, count_type: str = ''):
+    def get_tam_message_count(self, index: int = 0, count_type: str = '', enforce_read: bool = True):
         """Return count to tam messages"""
-        tam_list = self.get_tam_list(index)
+        tam_list = self._read_list(f'tam_{index}', lambda: self.get_tam_list(index), enforce_read)
         total_count = 0
         new_count = 0
 
@@ -2462,7 +2468,7 @@ class FritzDevice:
     # ----------------------------------
     # Host
     # ----------------------------------
-    def is_host_active(self, mac_address: str) -> bool:
+    def is_host_active(self, mac_address: str, enforce_read: bool = True) -> bool:
         """
         Checks if a MAC address is active on the FritzDevice, e.g. the status can be used for simple presence detection
 
@@ -2473,7 +2479,7 @@ class FritzDevice:
         :return: True or False, depending if the host is active on the FritzDevice
         """
         # is_active = self.client.LANDevice.Hosts.GetSpecificHostEntry(NewMACAddress=mac_address)['NewActive']
-        return to_int(self._poll_fritz_device('is_host_active', mac_address, enforce_read=True)) == 1
+        return to_int(self._poll_fritz_device('is_host_active', mac_address, enforce_read)) == 1
 
     def get_hosts(self, only_active: bool = False) -> list:
         """
@@ -2527,15 +2533,31 @@ class FritzDevice:
             }
             return host
 
-    def get_hosts_dict(self, only_active: bool = False) -> Union[dict, None]:
+    def get_hosts_dict(self, only_active: bool = False, enforce_read: bool = True) -> Union[dict, None]:
         """Get all Hosts connected to AVM device as dict
 
         Uses: http://avm.de/fileadmin/user_upload/Global/Service/Schnittstellen/hostsSCPD.pdf
 
         :param only_active: bool, if only active hosts shall be returned
+        :param enforce_read: read the list from the device, otherwise the list read in this update cycle is used, if available
         :return: dict host dicts
         """
+        hosts = self._read_list('hosts', self._read_hosts, enforce_read)
+        if hosts is None or not only_active:
+            return hosts
+        return {index: host for index, host in hosts.items() if host['Active']}
 
+    def _read_list(self, name: str, read, enforce_read: bool):
+        """Read a list from the device or use the one, which has already been read in this update cycle"""
+        data = None if enforce_read else self._data_cache.get(name)
+        if data is None:
+            data = read()
+            if not enforce_read and data is not None:
+                self._data_cache[name] = data
+        return data
+
+    def _read_hosts(self) -> Union[dict, None]:
+        """Read the list of all hosts from the device"""
         # hosts_url = self.client.LANDevice.Hosts.X_AVM_DE_GetHostListPath()['NewX_AVM_DE_HostListPath']
         hosts_url = self._get_list_url('hosts_url')
 
@@ -2569,19 +2591,23 @@ class FritzDevice:
 
                 host_dict[key] = value
 
-            if index and (not only_active or host_dict['Active']):
+            if index:
                 hosts_dict[index] = host_dict
 
         return hosts_dict
 
     def get_host_vpn(
-        self, index: str | None = None, mac_address: str | None = None, vpn_identifier: str | None = None
+        self,
+        index: str | None = None,
+        mac_address: str | None = None,
+        vpn_identifier: str | None = None,
+        enforce_read: bool = True,
     ) -> bool:
         """Returns whether a host identified by name or MAC is active via VPN."""
         if not self.is_fritzbox():
             return False
 
-        hosts = self.get_hosts_dict()
+        hosts = self.get_hosts_dict(enforce_read=enforce_read)
         if not hosts:
             return False
 
@@ -2670,7 +2696,7 @@ class FritzDevice:
                 hosts_ids.append(host_ids)
         return hosts_ids
 
-    def get_hosts_count(self, only_active: bool = False) -> int:
+    def get_hosts_count(self, only_active: bool = False, enforce_read: bool = True) -> int:
         """Returns count of hosts
 
         :param only_active: bool, if only number of active hosts shall be returned
@@ -2678,7 +2704,7 @@ class FritzDevice:
         """
 
         try:
-            hosts = self.get_hosts_dict(only_active)
+            hosts = self.get_hosts_dict(only_active, enforce_read)
             return len(hosts) if hosts is not None else 0
         except TypeError:
             return 0

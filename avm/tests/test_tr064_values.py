@@ -178,5 +178,53 @@ class TestDeviceLog(unittest.TestCase):
                 self.assertEqual(device.get_device_log_from_tr064_separated(), expected)
 
 
+class TestRequestsPerCycle(TestCyclicUpdate):
+    HOSTS = (
+        b'<List><Item><Index>1</Index><MACAddress>00:00:00:00:00:01</MACAddress><Active>1</Active><X_AVM-DE_VPN>1'
+        b'</X_AVM-DE_VPN></Item><Item><Index>2</Index><Active>0</Active></Item></List>'
+    )
+    MESSAGES = b'<Root><Message><New>1</New></Message><Message><New>0</New></Message></Root>'
+
+    def test_lists_are_read_once(self):
+        self.device._timeout, self.device.verify = 10, False
+        self.device._build_url = lambda: ''
+        self.device.is_fritzbox = lambda: True
+        self.device._request = mock.Mock(
+            side_effect=lambda url, *args: mock.Mock(content=self.HOSTS if url == '/hosts' else self.MESSAGES)
+        )
+        self.item_configs.clear()
+        expected = {
+            self.add_item('hosts_count')[0]: 2,
+            self.add_item('device_vpn', '00:00:00:00:00:01')[0]: True,
+            self.add_item('device_vpn', '00:00:00:00:00:02')[0]: False,
+            self.add_item('tam_total_message_number', 0)[0]: 2,
+            self.add_item('tam_new_message_number', 0)[0]: 1,
+            self.add_item('tam_old_message_number', 0)[0]: 1,
+        }
+        for item in expected:
+            item.find_attribute_with_instance = lambda *args, **kwargs: None
+
+        def poll_data(client, device, service, *args):
+            return '/hosts' if service == 'Hosts' else '/messages'
+
+        with mock.patch.object(self.device, '_poll_data', side_effect=poll_data) as poll:
+            for cycle in (1, 2):
+                self.device.cyclic_item_update(read_all=True)
+                self.assertEqual({item: item.writes[-1][0] for item in expected}, expected)
+                self.assertEqual(self.device._request.call_count, 2 * cycle)
+                self.assertEqual(poll.call_count, 2 * cycle)
+
+            # functions always return the current values
+            self.assertEqual(self.device.get_hosts_count(only_active=True), 1)
+            self.assertEqual(self.device.get_hosts_count(), 2)
+            self.assertEqual(self.device._request.call_count, 6)
+
+    def test_value_read_before_the_cycle_is_not_used(self):
+        with mock.patch('plugins.avm.walk_nodes', side_effect=[{'NewUpTime': '1'}, {'NewUpTime': '2'}]):
+            self.device._poll_fritz_device('uptime', enforce_read=True)
+            self.device.cyclic_item_update()
+        self.assertEqual([value for value, _ in self.item.writes], ['2'])
+
+
 if __name__ == '__main__':
     unittest.main()
