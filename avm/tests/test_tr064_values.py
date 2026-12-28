@@ -115,5 +115,16 @@ class TestCalllist(unittest.TestCase):
         device.get_calllist.assert_called_with('5678')
 
 
+class TestHosts(unittest.TestCase):
+    def setUp(self):
+        self.device = create_device(create_plugin())
+
+    def test_all_hosts_are_returned(self):
+        self.device._poll_fritz_device = mock.Mock(return_value='3')
+        self.device.get_host_details = lambda index: {'index': index, 'is_active': index == 0}
+        self.assertEqual([host['index'] for host in self.device.get_hosts()], [0, 1, 2])
+        self.assertEqual([host['index'] for host in self.device.get_hosts(only_active=True)], [0])
+
+
 if __name__ == '__main__':
     unittest.main()

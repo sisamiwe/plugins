@@ -2462,7 +2462,7 @@ class FritzDevice:
         number_of_hosts = to_int(self._poll_fritz_device('number_of_hosts', enforce_read=True))
 
         hosts = []
-        for i in range(1, number_of_hosts):
+        for i in range(number_of_hosts):
             host = self.get_host_details(i)
             if not host:
                 continue
