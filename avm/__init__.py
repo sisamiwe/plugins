@@ -44,6 +44,7 @@ import urllib3
 from lib.model.smartplugin import SmartPlugin
 from .webif import WebInterface
 from .item_attributes_master import AVM_DATA_TYPES
+from .tr064_links import READ_ACTIONS, READ_METHODS, SET_ACTIONS, TRUE_RESPONSES
 
 ERROR_COUNT_TO_BE_BLACKLISTED = 2
 AIN_MAX_PARENT_LEVELS = 5  # number of parent levels searched for 'avm_ain'
@@ -164,24 +165,6 @@ def subtract_months(timestamp: int, months: int) -> int:
 
 def clamp(n, min_n, max_n):
     return max(min(max_n, n), min_n)
-
-
-def walk_nodes(root, nodes: list):
-    data = root
-    for atype, arg in nodes:
-        if atype == 'attr':
-            data = getattr(data, arg)
-        elif atype == 'sub':
-            data = data[arg]
-        elif atype == 'arg':
-            if arg is None:
-                data = data()
-            else:
-                if isinstance(arg, dict):
-                    data = data(**arg)
-                else:
-                    data = data(arg)
-    return data
 
 
 class AVM(SmartPlugin):
@@ -1350,347 +1333,6 @@ class FritzDevice:
         :param index:           index or avm_data_type
         :param enforce_read:    reading of data from fritz device will be enforced (currently cached data will not be used)
         """
-        link_ppp = {
-            'wan_connection_status': (
-                'WANConnectionDevice',
-                'WANPPPConnection',
-                'GetInfo',
-                None,
-                'NewConnectionStatus',
-            ),
-            'wan_connection_error': (
-                'WANConnectionDevice',
-                'WANPPPConnection',
-                'GetInfo',
-                None,
-                'NewLastConnectionError',
-            ),
-            'wan_is_connected': ('WANConnectionDevice', 'WANPPPConnection', 'GetInfo', None, 'NewConnectionStatus'),
-            'wan_uptime': ('WANConnectionDevice', 'WANPPPConnection', 'GetInfo', None, 'NewUptime'),
-            'wan_ip': ('WANConnectionDevice', 'WANPPPConnection', 'GetExternalIPAddress', None, 'NewExternalIPAddress'),
-            'wan_ip_v6': (
-                'WANConnectionDevice',
-                'WANIPConnection',
-                'X_AVM_DE_GetExternalIPv6Address',
-                None,
-                'NewExternalIPv6Address',
-            ),
-        }
-
-        link_ip = {
-            'wan_connection_status': ('WANConnectionDevice', 'WANIPConnection', 'GetInfo', None, 'NewConnectionStatus'),
-            'wan_connection_error': (
-                'WANConnectionDevice',
-                'WANIPConnection',
-                'GetInfo',
-                None,
-                'NewLastConnectionError',
-            ),
-            'wan_is_connected': ('WANConnectionDevice', 'WANIPConnection', 'GetInfo', None, 'NewConnectionStatus'),
-            'wan_uptime': ('WANConnectionDevice', 'WANIPConnection', 'GetInfo', None, 'NewUptime'),
-            'wan_ip': ('WANConnectionDevice', 'WANIPConnection', 'GetExternalIPAddress', None, 'NewExternalIPAddress'),
-            'wan_ip_v6': (
-                'WANConnectionDevice',
-                'WANIPConnection',
-                'X_AVM_DE_GetExternalIPv6Address',
-                None,
-                'NewExternalIPv6Address',
-            ),
-        }
-
-        link = {
-            # 'avm_data_type':              ('Device',                'Service',                  'Action',                        'In_Argument',      'Out_Argument'),
-            'manufacturer': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewManufacturerName'),
-            'product_class': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewProductClass'),
-            'manufacturer_oui': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewManufacturerOUI'),
-            'model_name': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewModelName'),
-            'description': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewDescription'),
-            'uptime': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewUpTime'),
-            'serial_number': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewSerialNumber'),
-            'software_version': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewSoftwareVersion'),
-            'hardware_version': ('InternetGatewayDevice', 'DeviceInfo', 'GetInfo', None, 'NewHardwareVersion'),
-            'device_log': ('InternetGatewayDevice', 'DeviceInfo', 'GetDeviceLog', None, 'NewDeviceLog'),
-            'security_port': ('InternetGatewayDevice', 'DeviceInfo', 'GetSecurityPort', None, 'NewSecurityPort'),
-            'myfritz_status': ('InternetGatewayDevice', 'X_AVM_DE_MyFritz', 'GetInfo', None, 'NewEnabled'),
-            'tam': ('InternetGatewayDevice', 'X_AVM_DE_TAM', 'GetInfo', 'NewIndex', 'NewEnable'),
-            'tam_name': ('InternetGatewayDevice', 'X_AVM_DE_TAM', 'GetInfo', 'NewIndex', 'NewName'),
-            'tamlist_url': ('InternetGatewayDevice', 'X_AVM_DE_TAM', 'GetMessageList', 'NewIndex', 'NewURL'),
-            'aha_device': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_Homeauto',
-                'GetSpecificDeviceInfos',
-                'NewAIN',
-                'NewSwitchState',
-            ),
-            'hkr_device': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_Homeauto',
-                'GetSpecificDeviceInfos',
-                'NewAIN',
-                'NewHkrSetVentilStatus',
-            ),
-            'set_temperature': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_Homeauto',
-                'GetSpecificDeviceInfos',
-                'NewAIN',
-                'NewFirmwareVersion',
-            ),
-            'temperature': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_Homeauto',
-                'GetSpecificDeviceInfos',
-                'NewAIN',
-                'NewTemperatureCelsius',
-            ),
-            'set_temperature_reduced': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_Homeauto',
-                'GetSpecificDeviceInfos',
-                'NewAIN',
-                'NewHkrReduceTemperature',
-            ),
-            'set_temperature_comfort': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_Homeauto',
-                'GetSpecificDeviceInfos',
-                'NewAIN',
-                'NewHkrComfortTemperature',
-            ),
-            'firmware_version': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_Homeauto',
-                'GetSpecificDeviceInfos',
-                'NewAIN',
-                'NewFirmwareVersion',
-            ),
-            'number_of_deflections': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetNumberOfDeflections',
-                None,
-                'NewNumberOfDeflections',
-            ),
-            'deflection_details': ('InternetGatewayDevice', 'X_AVM_DE_OnTel', 'GetDeflection', 'NewDeflectionId', None),
-            'deflections_details': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflections',
-                None,
-                'NewDeflectionList',
-            ),
-            'deflection_enable': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflection',
-                'NewDeflectionId',
-                'NewEnable',
-            ),
-            'deflection_type': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflection',
-                'NewDeflectionId',
-                'NewType',
-            ),
-            'deflection_number': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflection',
-                'NewDeflectionId',
-                'NewNumber',
-            ),
-            'deflection_to_number': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflection',
-                'NewDeflectionId',
-                'NewDeflectionToNumber',
-            ),
-            'deflection_mode': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflection',
-                'NewDeflectionId',
-                'NewMode',
-            ),
-            'deflection_outgoing': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflection',
-                'NewDeflectionId',
-                'NewOutgoing',
-            ),
-            'deflection_phonebook_id': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetDeflection',
-                'NewDeflectionId',
-                'NewPhonebookID',
-            ),
-            'calllist_url': ('InternetGatewayDevice', 'X_AVM_DE_OnTel', 'GetCallList', None, 'NewCallListURL'),
-            'phonebook_url': (
-                'InternetGatewayDevice',
-                'X_AVM_DE_OnTel',
-                'GetPhonebook',
-                'NewPhonebookID',
-                'NewPhonebookURL',
-            ),
-            'call_origin': ('InternetGatewayDevice', 'X_VoIP', 'X_AVM_DE_DialGetConfig', None, 'NewX_AVM_DE_PhoneName'),
-            'phone_name': (
-                'InternetGatewayDevice',
-                'X_VoIP',
-                'X_AVM_DE_GetPhonePort',
-                'NewIndex',
-                'NewX_AVM_DE_PhoneName',
-            ),
-            'default_connection_service': (
-                'InternetGatewayDevice',
-                'Layer3Forwarding',
-                'GetDefaultConnectionService',
-                None,
-                'NewDefaultConnectionService',
-            ),
-            'wan_upstream': ('WANDevice', 'WANDSLInterfaceConfig', 'GetInfo', None, 'NewUpstreamCurrRate'),
-            'wan_downstream': ('WANDevice', 'WANDSLInterfaceConfig', 'GetInfo', None, 'NewDownstreamCurrRate'),
-            'wan_total_packets_sent': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetTotalPacketsSent',
-                None,
-                'NewTotalPacketsSent',
-            ),
-            'wan_total_packets_received': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetTotalPacketsReceived',
-                None,
-                'NewTotalPacketsReceived',
-            ),
-            'wan_current_packets_sent': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetAddonInfos',
-                None,
-                'NewPacketSendRate',
-            ),
-            'wan_current_packets_received': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetAddonInfos',
-                None,
-                'NewPacketReceiveRate',
-            ),
-            'wan_total_bytes_sent': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetTotalBytesSent',
-                None,
-                'NewTotalBytesSent',
-            ),
-            'wan_total_bytes_received': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetTotalBytesReceived',
-                None,
-                'NewTotalBytesReceived',
-            ),
-            'wan_current_bytes_sent': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetAddonInfos',
-                None,
-                'NewByteSendRate',
-            ),
-            'wan_current_bytes_received': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetAddonInfos',
-                None,
-                'NewByteReceiveRate',
-            ),
-            'wan_link': (
-                'WANDevice',
-                'WANCommonInterfaceConfig',
-                'GetCommonLinkProperties',
-                None,
-                'NewPhysicalLinkStatus',
-            ),
-            'wlanconfig': ('LANDevice', 'WLANConfiguration', 'GetInfo', 'NewWLAN', 'NewEnable'),
-            'wlanconfig_ssid': ('LANDevice', 'WLANConfiguration', 'GetInfo', 'NewWLAN', 'NewSSID'),
-            'wlan_guest_time_remaining': (
-                'LANDevice',
-                'WLANConfiguration',
-                'X_AVM_DE_GetWLANExtInfo',
-                'NewWLAN',
-                'NewX_AVM_DE_TimeRemain',
-            ),
-            'wlan_associates': (
-                'LANDevice',
-                'WLANConfiguration',
-                'GetTotalAssociations',
-                'NewWLAN',
-                'NewTotalAssociations',
-            ),
-            'wps_status': ('LANDevice', 'WLANConfiguration', 'X_AVM_DE_GetWPSInfo', 'NewWLAN', 'NewX_AVM_DE_WPSStatus'),
-            'wps_mode': ('LANDevice', 'WLANConfiguration', 'X_AVM_DE_GetWPSInfo', 'NewWLAN', 'NewX_AVM_DE_WPSMode'),
-            'wps_active': ('LANDevice', 'WLANConfiguration', 'X_AVM_DE_GetWPSInfo', 'NewWLAN', 'NewX_AVM_DE_WPSMode'),
-            'wlandevice_url': (
-                'LANDevice',
-                'WLANConfiguration',
-                'X_AVM_DE_GetWLANDeviceListPath',
-                'NewWLAN',
-                'NewX_AVM_DE_WLANDeviceListPath',
-            ),
-            'device_ip': ('LANDevice', 'Hosts', 'GetSpecificHostEntry', 'NewMACAddress', 'NewIPAddress'),
-            'device_connection_type': (
-                'LANDevice',
-                'Hosts',
-                'GetSpecificHostEntry',
-                'NewMACAddress',
-                'NewInterfaceType',
-            ),
-            'device_hostname': ('LANDevice', 'Hosts', 'GetSpecificHostEntry', 'NewMACAddress', 'NewHostName'),
-            'network_device': ('LANDevice', 'Hosts', 'GetSpecificHostEntry', 'NewMACAddress', 'NewActive'),
-            'connection_status': ('LANDevice', 'Hosts', 'GetSpecificHostEntry', 'NewMACAddress', 'NewActive'),
-            'is_host_active': ('LANDevice', 'Hosts', 'GetSpecificHostEntry', 'NewMACAddress', 'NewActive'),
-            'number_of_hosts': ('LANDevice', 'Hosts', 'GetHostNumberOfEntries', None, 'NewHostNumberOfEntries'),
-            'host_info': ('LANDevice', 'Hosts', 'GetGenericHostEntry', 'NewIndex', None),
-            'hosts_url': ('LANDevice', 'Hosts', 'X_AVM_DE_GetHostListPath', None, 'NewX_AVM_DE_HostListPath'),
-            'mesh_url': ('LANDevice', 'Hosts', 'X_AVM_DE_GetMeshListPath', None, 'NewX_AVM_DE_MeshListPath'),
-        }
-
-        link2 = {
-            'tam_total_message_number': (
-                'get_tam_message_count',
-                {'count_type': 'total', 'enforce_read': enforce_read},
-            ),
-            'tam_new_message_number': ('get_tam_message_count', {'count_type': 'new', 'enforce_read': enforce_read}),
-            'tam_old_message_number': ('get_tam_message_count', {'count_type': 'old', 'enforce_read': enforce_read}),
-            'wlan_total_associates': ('wlan_devices_count', None),
-            'hosts_info': ('get_hosts_dict', {'enforce_read': enforce_read}),
-            'hosts_count': ('get_hosts_count', {'enforce_read': enforce_read}),
-            'mesh_topology': ('get_mesh_topology', None),
-            'device_vpn': ('get_host_vpn', {'enforce_read': enforce_read}),
-        }
-
-        # turn data to True if string is as listed
-        str_to_bool = {
-            'wan_is_connected': 'Connected',
-            'wan_link': 'Up',
-            'wps_active': 'active',
-            'wlanconfig': '1',
-            'tam': '1',
-            'deflection_enable': '1',
-            'myfritz_status': '1',
-        }
-
-        # Update link dict depending on connection type
-        if self.default_connection_service == 'PPP':
-            link.update(link_ppp)
-        elif self.default_connection_service == 'IP':
-            link.update(link_ip)
-
         # define client
         client = 'client'
         if avm_data_type.startswith('wan_current') or avm_data_type == 'wan_ip_v6':
@@ -1715,34 +1357,34 @@ class FritzDevice:
             return 'offline'
 
         # check if avm_data_type is linked and gather data
-        if avm_data_type in link:
-            device, service, action, in_arg, out_arg = link[avm_data_type]
+        if avm_data_type in READ_ACTIONS:
+            device, service, action, in_arg, out_arg = READ_ACTIONS[avm_data_type]
+            if device == 'WANConnectionDevice':
+                if self.default_connection_service not in ('IP', 'PPP'):
+                    return
+                service = service.format(self.default_connection_service)
             if in_arg is not None and index is None:
                 self.logger.warning(
                     f"avm_data_type={avm_data_type} used but required index '{in_arg[3:]}' not given. Request will be aborted."
                 )
                 return
             data = self._poll_data(client, device, service, action, in_arg, out_arg, index, enforce_read)
-        elif avm_data_type in link2:
-            attr, arg = link2[avm_data_type]
-            if not arg and index is not None:
-                arg = {'index': index}
-                data = getattr(self, attr)(**arg)
-            elif arg and index is not None:
-                arg.update({'index': index})
-                data = getattr(self, attr)(**arg)
-            elif arg and index is None:
-                data = getattr(self, attr)(**arg)
-            else:
-                data = getattr(self, attr)()
+        elif avm_data_type in READ_METHODS:
+            method, args, cached = READ_METHODS[avm_data_type]
+            args = dict(args)
+            if cached:
+                args['enforce_read'] = enforce_read
+            if index is not None:
+                args['index'] = index
+            data = getattr(self, method)(**args)
         else:
             return
 
         # correct data / adapt type of data
-        if avm_data_type in str_to_bool:
+        if avm_data_type in TRUE_RESPONSES:
             # keep error codes and missing values, they must not be taken for False
             if isinstance(data, str):
-                data = data == str_to_bool[avm_data_type]
+                data = data == TRUE_RESPONSES[avm_data_type]
         elif avm_data_type == 'aha_device':
             # keep error codes and missing values, they must not be taken for OFF
             data = {'ON': True, 'OFF': False}.get(data, data)
@@ -1766,38 +1408,20 @@ class FritzDevice:
         """
         # self.logger.warning(f"_get_update_data called with device={device}, service={service}, action={action}, in_argument={in_argument}, out_argument={out_argument}, in_argument_value={in_argument_value}, enforce_read={enforce_read}")
 
-        data_args = []
-        cache_dict_key = f'{device}_{service}_{action}_{in_argument}_{in_argument_value}'
-
-        # create data_string for polling data from tr064 client
-        if in_argument is None:
-            data_args = [('attr', client), ('attr', device), ('attr', service), ('attr', action), ('arg', None)]
-        elif in_argument_value is not None:
-            if service.lower().startswith('wlan'):
-                data_args = [
-                    ('attr', client),
-                    ('attr', device),
-                    ('attr', service),
-                    ('sub', in_argument_value),
-                    ('attr', action),
-                    ('arg', None),
-                ]
-            else:
-                data_args = [
-                    ('attr', client),
-                    ('attr', device),
-                    ('attr', service),
-                    ('attr', action),
-                    ('arg', {in_argument: in_argument_value}),
-                ]
-
-        if not data_args:
+        if in_argument is not None and in_argument_value is None:
             return
+
+        cache_dict_key = f'{device}_{service}_{action}_{in_argument}_{in_argument_value}'
 
         # poll data from tr064 client
         if cache_dict_key not in self._data_cache or enforce_read:
             try:
-                data = walk_nodes(self, data_args)
+                if in_argument is None:
+                    data = self._call_action(client, device, service, action)
+                elif service == 'WLANConfiguration':
+                    data = self._call_action(client, device, service, action, wlan_index=in_argument_value)
+                else:
+                    data = self._call_action(client, device, service, action, {in_argument: in_argument_value})
             except Exception as e:
                 if isinstance(e, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
                     self._reachable = False
@@ -1827,6 +1451,13 @@ class FritzDevice:
         else:
             return data
 
+    def _call_action(self, client: str, device: str, service: str, action: str, args=None, wlan_index=None):
+        """Call an action of the TR-064 client, e.g. self.client.LANDevice.Hosts.GetHostNumberOfEntries()"""
+        node = getattr(getattr(getattr(self, client), device), service)
+        if service == 'WLANConfiguration':
+            node = node[wlan_index]
+        return getattr(node, action)(**(args or {}))
+
     def _set_fritz_device(self, avm_data_type: str, args=None, wlan_index=None):
         """Set AVM Device based on avm_data_type and args"""
         if self.debug_log:
@@ -1834,57 +1465,29 @@ class FritzDevice:
                 f'_set_fritz_device called: avm_data_type={avm_data_type}, args={args}, wlan_index{wlan_index}'
             )
 
-        link = {
-            'set_call_origin': ('InternetGatewayDevice', 'X_VoIP', 'X_AVM_DE_DialSetConfig'),
-            'set_tam': ('InternetGatewayDevice', 'X_AVM_DE_TAM', 'SetEnable'),
-            'set_aha_device': ('InternetGatewayDevice', 'X_AVM_DE_Homeauto', 'SetSwitch'),
-            'set_deflection': ('InternetGatewayDevice', 'X_AVM_DE_OnTel', 'SetDeflectionEnable'),
-            'set_wlan': ('LANDevice', 'WLANConfiguration', 'SetEnable'),
-            'set_wps': ('LANDevice', 'WLANConfiguration', 'X_AVM_DE_SetWPSEnable'),
-            'reboot': ('InternetGatewayDevice', 'DeviceConfig', 'Reboot'),
-            'wol': ('LANDevice', 'Hosts', 'X_AVM_DE_GetAutoWakeOnLANByMACAddress'),
-            'reconnect_ppp': ('WANConnectionDevice', 'WANPPPConnection', 'ForceTermination'),
-            'reconnect_ipp': ('WANConnectionDevice', 'WANIPConnection', 'ForceTermination'),
-            'start_call': ('InternetGatewayDevice', 'X_VoIP', 'X_AVM_DE_DialNumber'),
-            'cancel_call': ('InternetGatewayDevice', 'X_VoIP', 'X_AVM_DE_DialHangup'),
-        }
-
-        if avm_data_type not in link:
+        if avm_data_type not in SET_ACTIONS:
             return
 
-        device, service, action = link[avm_data_type]
+        device, service, action = SET_ACTIONS[avm_data_type]
         if self.debug_log:
             self.logger.debug(f'avm_data_type={avm_data_type} -> {device}.{service}.{action}')
 
-        if service.lower().startswith('wlan'):
-            if wlan_index is None:
-                return
-            cmd_args = [
-                ('attr', 'client'),
-                ('attr', device),
-                ('attr', service),
-                ('sub', wlan_index),
-                ('attr', action),
-                ('arg', args),
-            ]
-        elif args is None:
-            cmd_args = [('attr', 'client'), ('attr', device), ('attr', service), ('attr', action), ('arg', None)]
-        else:
-            cmd_args = [('attr', 'client'), ('attr', device), ('attr', service), ('attr', action), ('arg', args)]
+        if service == 'WLANConfiguration' and wlan_index is None:
+            return
 
         try:
-            response = walk_nodes(self, cmd_args)
+            response = self._call_action('client', device, service, action, args, wlan_index)
         except Exception as e:
             self.logger.warning(f"Set FritzDevice with TR064 Client caused Error '{e}'")
             return
 
         if self.debug_log:
-            self.logger.debug(f'response={response} for cmd={cmd_args}.')
+            self.logger.debug(f'response={response} for {action}, args={args}.')
 
         # return response
         if isinstance(response, int) and 99 < response < 1000:
             self.logger.info(
-                f"Response was ErrorCode: {response} '{self.ERROR_CODES.get(response, None)}' for cmd={cmd_args}"
+                f"Response was ErrorCode: {response} '{self.ERROR_CODES.get(response, None)}' for {action}, args={args}"
             )
             return
         return response
