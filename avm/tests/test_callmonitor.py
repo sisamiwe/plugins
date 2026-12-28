@@ -44,6 +44,18 @@ class TestEvents(unittest.TestCase):
                 self.assertEqual(self.get_values('call_direction'), [direction])
                 self.assertEqual(self.get_values('call_event')[1:], ['connect', 'disconnect'])
 
+    def test_call_is_processed_without_phonebook(self):
+        def callback(number):
+            self.assertEqual(self.get_values(state), [True], 'state must not wait for the phonebook')
+            raise OSError('timeout')
+
+        for event, direction in ((INCOMING_CALL[0], 'incoming'), (OUTGOING_CALL[0], 'outgoing')):
+            with self.subTest(direction=direction), self.assertLogs(level='WARNING'):
+                caller, state = f'last_caller_{direction}', f'is_call_{direction}'
+                monitor = self.create_monitor(callback, **{caller: direction, state: direction})
+                monitor._parse_line(f'28.12.26 10:00:00;{event}')
+                self.assertEqual(self.get_values(caller), ['0891234567'])
+
 
 if __name__ == '__main__':
     unittest.main()

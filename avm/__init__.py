@@ -5712,6 +5712,21 @@ class Callmonitor:
             self.logger.error(f'MonitoringService: {type(e).__name__} while handling Callmonitor response: {e}')
             self.logger.error(f'Callmonitor response: {lines}')
 
+    def _get_contact_name(self, phone_number: str) -> str:
+        """Return the name of the contact or the number, if there is no contact or the phone book is not available"""
+        try:
+            return self._callback(phone_number) or phone_number
+        except Exception as e:
+            self.logger.warning(f'MonitoringService: phone book not available: {type(e).__name__}')
+            return phone_number
+
+    def _sort_by_duration(self, items: list) -> list:
+        """Move the items, which need a request to the phone book, to the end"""
+        return sorted(
+            items,
+            key=lambda item: self._plugin_instance.get_item_config(item)['avm_data_type'].startswith('last_caller_'),
+        )
+
     def _trigger(self, call_from: str, call_to: str, dt: str, callid: str, event: str, branch: str):
         """
         Triggers the event: sets item values and looks up numbers in the phone book.
@@ -5761,7 +5776,7 @@ class Callmonitor:
                     duration_item(0, self._plugin_instance.get_fullname())
 
                 # process items specific to incoming calls
-                for item in self.item_list_incoming():
+                for item in self._sort_by_duration(self.item_list_incoming()):
                     item_config = self._plugin_instance.get_item_config(item)
                     avm_data_type = item_config['avm_data_type']
 
@@ -5771,11 +5786,7 @@ class Callmonitor:
                         item(True, self._plugin_instance.get_fullname())
                     elif avm_data_type == 'last_caller_incoming':
                         if call_from:
-                            name = self._callback(call_from)
-                            if name:
-                                item(name, self._plugin_instance.get_fullname())
-                            else:
-                                item(call_from, self._plugin_instance.get_fullname())
+                            item(self._get_contact_name(call_from), self._plugin_instance.get_fullname())
                         else:
                             item('Unbekannt', self._plugin_instance.get_fullname())
                     elif avm_data_type == 'last_call_date_incoming':
@@ -5806,18 +5817,14 @@ class Callmonitor:
                 duration_item(0, self._plugin_instance.get_fullname())
 
             # process items specific to outgoing calls
-            for item in self.item_list_outgoing():
+            for item in self._sort_by_duration(self.item_list_outgoing()):
                 item_config = self._plugin_instance.get_item_config(item)
                 avm_data_type = item_config['avm_data_type']
 
                 if avm_data_type == 'is_call_outgoing':
                     item(True, self._plugin_instance.get_fullname())
                 elif avm_data_type == 'last_caller_outgoing':
-                    name = self._callback(call_to)
-                    if name:
-                        item(name, self._plugin_instance.get_fullname())
-                    else:
-                        item(call_to, self._plugin_instance.get_fullname())
+                    item(self._get_contact_name(call_to), self._plugin_instance.get_fullname())
                 elif avm_data_type == 'last_call_date_outgoing':
                     item(str(dt), self._plugin_instance.get_fullname())
                 elif avm_data_type == 'call_event_outgoing':
