@@ -42,8 +42,8 @@ class TestEvents(unittest.TestCase):
         monitor.debug_log = False
         monitor._callback = callback
         monitor._call_monitor_incoming_filter = ''
-        monitor._call_incoming_cid = monitor._call_outgoing_cid = None
-        monitor._call_active = {'incoming': False, 'outgoing': False}
+        monitor._call_ids = {'incoming': None, 'outgoing': None}
+        monitor._stop_events = {}
         return monitor
 
     def get_values(self, avm_data_type):
@@ -69,6 +69,42 @@ class TestEvents(unittest.TestCase):
                 monitor = self.create_monitor(callback, **{caller: direction, state: direction})
                 monitor._parse_line(f'28.12.26 10:00:00;{event}')
                 self.assertEqual(self.get_values(caller), ['0891234567'])
+
+    def test_values_during_calls(self):
+        numbers = {'incoming': ('0891234567', '1234'), 'outgoing': ('1234', '0891234567')}
+        for events, direction in ((INCOMING_CALL, 'incoming'), (OUTGOING_CALL, 'outgoing')):
+            with self.subTest(direction=direction):
+                names = [f'{name}_{direction}' for name in START_VALUES]
+                monitor = self.create_monitor(lambda number: 'Anna', **dict.fromkeys(names, 'any'))
+                for event in events:
+                    monitor._parse_line(f'28.12.26 10:00:00;{event}')
+
+                self.assertEqual(self.get_values(f'is_call_{direction}'), [True, False])
+                self.assertEqual(self.get_values(f'call_event_{direction}')[1:], ['connect', 'disconnect'])
+                self.assertEqual(self.get_values(f'last_caller_{direction}'), ['Anna'])
+                self.assertEqual(self.get_values(f'last_call_date_{direction}'), ['28.12.26 10:00:00'])
+                call_from, call_to = numbers[direction]
+                self.assertEqual(self.get_values(f'last_number_{direction}'), [call_from])
+                self.assertEqual(self.get_values(f'last_called_number_{direction}'), [call_to])
+                self.assertEqual(self.get_values(f'call_duration_{direction}')[0], 0)
+                self.assertEqual((monitor._call_ids[direction], monitor._stop_events), (None, {}))
+
+    def test_trigger_and_filter(self):
+        monitor = self.create_monitor(monitor_trigger='trigger', is_call_incoming='incoming')
+        trigger = self.items['monitor_trigger']
+        monitor._plugin_instance.get_item_config(trigger).update(avm_incoming_allowed='0891', avm_target_number='1234')
+        monitor._call_monitor_incoming_filter = '1234'
+        for call_from, call_to, values, states in (
+            ('0891', '1234', [0, 1], [True]),
+            ('0892', '1234', [0], [True]),
+            ('0891', '1235', [0], []),
+        ):
+            with self.subTest(call_from=call_from, call_to=call_to):
+                trigger.writes.clear()
+                self.items['is_call_incoming'].writes.clear()
+                monitor._parse_line(f'28.12.26 10:00:00;RING;0;{call_from};{call_to};SIP0;')
+                self.assertEqual(self.get_values('monitor_trigger'), values)
+                self.assertEqual(self.get_values('is_call_incoming'), states)
 
     def get_start_values(self, *calls):
         """Set the values at start for the given calls of the call list, latest first"""
