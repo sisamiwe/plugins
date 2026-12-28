@@ -196,6 +196,13 @@ class TestReadTemperature(unittest.TestCase):
             for function in (home.get_target_temperature, home.get_comfort_temperature, home.get_eco_temperature):
                 self.assertEqual(function('1'), temperature)
 
+    def test_reading_unmapped_color_does_not_log(self):
+        home = create_home()
+        create_lamp(home)
+        with self.assertNoLogs(level='WARNING'):
+            self.assertEqual(home.get_unmapped_hue('1'), 111)
+            self.assertEqual(home.get_unmapped_saturation('1'), 222)
+
 
 if __name__ == '__main__':
     unittest.main()

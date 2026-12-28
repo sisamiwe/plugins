@@ -3717,7 +3717,6 @@ class FritzHome:
         """
         get unmapped hue value represented in hsv domain as integer value in range 0-359
         """
-        self.logger.debug('get_unmapped_hue called.')
         return self.get_devices_as_dict()[ain].unmapped_hue
 
     def set_unmapped_hue(self, ain: str, hue: int, duration: int = 1) -> bool:
@@ -3750,7 +3749,6 @@ class FritzHome:
         """
         get saturation as integer value between 0-255.
         """
-        self.logger.warning('Debug: get_unmapped_saturation called.')
         return self.get_devices_as_dict()[ain].unmapped_saturation
 
     def set_unmapped_saturation(self, ain: str, saturation: int, duration: int = 1) -> bool:
