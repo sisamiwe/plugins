@@ -2609,7 +2609,7 @@ class FritzDevice:
         if identifier_list is None:
             identifier_list = []
         elif isinstance(identifier_list, str):
-            identifier_list = list(identifier_list)
+            identifier_list = [identifier_list]
 
         # get host dict to evaluate result from
         hosts_dict = self.get_hosts_dict()

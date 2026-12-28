@@ -125,6 +125,11 @@ class TestHosts(unittest.TestCase):
         self.assertEqual([host['index'] for host in self.device.get_hosts()], [0, 1, 2])
         self.assertEqual([host['index'] for host in self.device.get_hosts(only_active=True)], [0])
 
+    def test_identifier_as_text(self):
+        self.device.get_hosts_dict = lambda: {1: {'HostName': 'pc', 'IPAddress': '192.168.178.2'}}
+        self.assertEqual(self.device.get_hosts_list('hostname'), [{'hostname': 'pc'}])
+        self.assertEqual(self.device.get_hosts_list(['hostname']), [{'hostname': 'pc'}])
+
 
 if __name__ == '__main__':
     unittest.main()
