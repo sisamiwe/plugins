@@ -3,6 +3,8 @@
 import unittest
 from unittest import mock
 
+import requests
+
 from plugins.avm.tests.test_plugin_lifecycle import Item, create_device, create_plugin
 
 
@@ -54,6 +56,50 @@ class TestUnavailableValues(unittest.TestCase):
         ):
             self.assertIsNone(function())
         self.device._request.assert_not_called()
+
+
+class TestCyclicUpdate(unittest.TestCase):
+    def setUp(self):
+        self.plugin = create_plugin()
+        self.device = create_device(self.plugin)
+        self.device.use_tr064_blacklist = True
+        self.device.initial_read_done = False
+        self.item_configs = {}
+        self.plugin.get_item_config = self.item_configs.get
+        self.plugin.get_item_list = lambda filter_key, filter_value: list(self.item_configs)
+        self.item, self.config = self.add_item('uptime')
+
+    def add_item(self, avm_data_type, index=None):
+        item = Item(None)
+        config = {
+            'avm_data_type': avm_data_type,
+            'index': index,
+            'avm_data_cycle': 60,
+            'next_update': 0,
+            'error_count': 0,
+        }
+        self.item_configs[item] = config
+        return item, config
+
+    def update(self, *results):
+        with mock.patch.object(self.device, '_poll_data', side_effect=results):
+            for _ in results:
+                self.device.cyclic_item_update(read_all=True)
+
+    def test_item_is_blacklisted_after_consecutive_errors(self):
+        self.update(713, '1', 713, '2', 713)
+        self.assertEqual(self.config['error_count'], 1)
+        self.update(713)
+        self.assertEqual(self.config['error_count'], 2)
+        self.update('3')
+        self.assertEqual([value for value, _ in self.item.writes], ['1', '2'])
+
+    def test_unreachable_device_does_not_blacklist_items(self):
+        for error in (requests.exceptions.ConnectionError('offline'), requests.exceptions.ReadTimeout('timeout')):
+            self.update(*[error] * 3)
+            self.assertEqual(self.config['error_count'], 0)
+        self.update(*[requests.exceptions.HTTPError('404')] * 2)
+        self.assertEqual(self.config['error_count'], 2)
 
 
 if __name__ == '__main__':

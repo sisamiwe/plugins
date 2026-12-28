@@ -1357,12 +1357,15 @@ class FritzDevice:
 
             # get data and set item value
             item_count += 1
-            if not self._update_item_value(item, avm_data_type, index) and self.use_tr064_blacklist:
+            if self._update_item_value(item, avm_data_type, index):
+                # just consecutive errors are counted
+                item_config['error_count'] = 0
+            elif self.use_tr064_blacklist:
                 error_count += 1
                 self.logger.debug(
-                    f'{item.property.path} caused error. New error_count: {error_count}. Item will be blacklisted after more than 2 errors.'
+                    f'{item.property.path} caused error. New error_count: {error_count}. Item will be blacklisted after {ERROR_COUNT_TO_BE_BLACKLISTED} consecutive errors.'
                 )
-                item_config.update({'error_count': error_count})
+                item_config['error_count'] = error_count
 
             # set next due date
             item_config['next_update'] = current_time + cycle
@@ -1391,6 +1394,10 @@ class FritzDevice:
                 )
 
             data = self._poll_fritz_device(avm_data_type, index, vpn_identifier=vpn_identifier)
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            # this is no error of the item
+            self.logger.warning(f'Item {item.property.path} not updated, device is not reachable: {type(e).__name__}')
+            return True
         except Exception as e:
             self.logger.error(
                 f'Error {e!r} occurred during update of item={item} with avm_data_type={avm_data_type} and index={index}. Check item configuration regarding supported/activated function of AVM device. '
