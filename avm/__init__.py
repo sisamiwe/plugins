@@ -856,6 +856,11 @@ class AVM(SmartPlugin):
         def read():
             try:
                 current_value = read_value()
+                if current_value is None:
+                    self.logger.warning(
+                        f'Value of item {item.property.path} could not be read after write, as it is not available'
+                    )
+                    return
                 # check and set the item in one step, so an outdated value can't replace a newer one
                 with self._read_after_write_lock:
                     if not self.alive or self._read_after_write_timers.get(item) is not timer:
@@ -3451,16 +3456,16 @@ class FritzHome:
         if isinstance(value, int):
             return value / 10
 
-    def _get_temperature(self, ain: str, cmd: str):
+    def _get_temperature(self, ain: str, cmd: str) -> Union[float, None]:
         """
-        Get temperature raw value
+        Get temperature or None, if it is not available
 
         Temperatur-Wert in 0,5 °C:
             Wertebereich: 16 – 56 mit 8 bis 28°C, 16 <= 8°C, 17 = 8,5°C...... 56 >= 28°C
             254 = ON , 253 = OFF
         """
         plain = self.aha_request(cmd=cmd, ain=ain, result_type='int')
-        return (plain - 16) / 2 + 8
+        return None if plain is None else (plain - 16) / 2 + 8
 
     def get_target_temperature(self, ain):
         """

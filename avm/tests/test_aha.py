@@ -188,5 +188,14 @@ class TestCyclicUpdate(unittest.TestCase):
         self.assertEqual(len(item.writes), 1)
 
 
+class TestReadTemperature(unittest.TestCase):
+    def test_temperature(self):
+        home = create_home()
+        for raw, temperature in ((43, 21.5), (253, 126.5), (254, 127), (None, None)):
+            home.aha_request.return_value = raw
+            for function in (home.get_target_temperature, home.get_comfort_temperature, home.get_eco_temperature):
+                self.assertEqual(function('1'), temperature)
+
+
 if __name__ == '__main__':
     unittest.main()
