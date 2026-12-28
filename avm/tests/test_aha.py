@@ -3,6 +3,7 @@
 import unittest
 from types import SimpleNamespace
 from unittest import mock
+from xml.etree import ElementTree
 
 from plugins.avm import FritzHome, FritzHomeRest
 from plugins.avm.tests.test_plugin_lifecycle import create_plugin
@@ -47,6 +48,29 @@ class TestThermostat(unittest.TestCase):
         ):
             home.set_target_temperature('1', temperature)
             home._put_unit.assert_called_with('1', {'thermostatInterface': {'setPointTemperature': set_point}})
+
+
+DEVICE = """<device identifier="1" id="16" functionbitmask="237572" fwversion="1" manufacturer="AVM" productname="Lamp">
+<present>1</present><txbusy>0</txbusy><name>Lamp</name><simpleonoff><state>1</state></simpleonoff>
+<levelcontrol><level>128</level><levelpercentage>50</levelpercentage></levelcontrol>
+<colorcontrol supported_modes="5" current_mode="1" fullcolorsupport="1" mapped="{mapped}">{hue}{saturation}
+<unmapped_hue>111</unmapped_hue><unmapped_saturation>222</unmapped_saturation><temperature/></colorcontrol></device>"""
+
+
+def create_lamp(home, mapped=0, hue='<hue>10</hue>', saturation='<saturation>20</saturation>'):
+    node = ElementTree.fromstring(DEVICE.format(mapped=mapped, hue=hue, saturation=saturation))
+    device = home._devices['1'] = FritzHome.FritzhomeDevice(home, node=node)
+    return device
+
+
+class TestColor(unittest.TestCase):
+    def test_color_depends_on_mapped(self):
+        for mapped, color in ((0, [111, 222]), (1, [10, 20])):
+            with self.subTest(mapped=mapped):
+                lamp = create_lamp(create_home(), mapped)
+                self.assertIs(lamp.mapped, bool(mapped))
+                self.assertEqual(lamp.color, color)
+                self.assertEqual(lamp.hsv, [*color, 128])
 
 
 if __name__ == '__main__':

@@ -4598,8 +4598,8 @@ class FritzHome:
             if colorcontrol_element is not None:
                 self.color_mode = int(colorcontrol_element.attrib.get('current_mode'))
                 self.supported_color_mode = int(colorcontrol_element.attrib.get('supported_modes'))
-                self.fullcolorsupport = bool(colorcontrol_element.attrib.get('fullcolorsupport'))
-                self.mapped = bool(colorcontrol_element.attrib.get('mapped'))
+                self.fullcolorsupport = bool(to_int(colorcontrol_element.attrib.get('fullcolorsupport')))
+                self.mapped = bool(to_int(colorcontrol_element.attrib.get('mapped')))
                 self.hue = get_node_value_as_int(colorcontrol_element, 'hue')
                 self.saturation = get_node_value_as_int(colorcontrol_element, 'saturation')
                 self.unmapped_hue = get_node_value_as_int(colorcontrol_element, 'unmapped_hue')
