@@ -106,6 +106,39 @@ class TestCyclicUpdate(unittest.TestCase):
             self.update(713, 713, 713, 713)
         self.assertEqual(len([line for line in logs.output if 'is blacklisted' in line]), 1)
 
+    def test_cycle_ends_if_device_is_not_reachable(self):
+        others = [self.add_item('software_version')[0], self.add_item('serial_number')[0]]
+        timeout = requests.exceptions.ReadTimeout('timeout')
+        with (
+            mock.patch('plugins.avm.walk_nodes', side_effect=timeout) as request,
+            mock.patch('plugins.avm.time.time', return_value=1000) as now,
+        ):
+            self.device.cyclic_item_update()
+            self.assertEqual(request.call_count, 1)
+            self.assertFalse(self.device.initial_read_done)
+
+            # an item, which is never answered, does not block the other ones
+            request.side_effect = [{'NewSoftwareVersion': '8.26', 'NewSerialNumber': '1'}]
+            now.return_value = 1030
+            self.device.cyclic_item_update()
+            self.assertEqual([item.writes[-1][0] for item in others], ['8.26', '1'])
+            self.assertEqual(self.item.writes, [])
+
+            request.side_effect = [{'NewUpTime': '5'}]
+            now.return_value = 1060
+            self.device.cyclic_item_update()
+            self.assertEqual(self.item.writes[-1][0], '5')
+        self.assertEqual(self.config['error_count'], 0)
+
+    def test_cycle_ends_if_list_is_not_reachable(self):
+        self.config['avm_data_type'] = 'hosts_count'
+        other = self.add_item('uptime')[0]
+        self.device.get_hosts_count = mock.Mock(side_effect=requests.exceptions.ConnectionError('offline'))
+        with mock.patch.object(self.device, '_poll_data') as poll_data:
+            self.device.cyclic_item_update()
+        poll_data.assert_not_called()
+        self.assertEqual(other.writes, [])
+
 
 class TestCalllist(unittest.TestCase):
     def test_current_calllist_is_returned(self):

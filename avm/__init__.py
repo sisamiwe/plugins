@@ -1088,6 +1088,9 @@ class FritzDevice:
     """
     Definition of TR-064 details
     """
+    # time in seconds until the next try to read an item without cycle, if the device did not answer
+    RETRY_DELAY = 60
+
     FRITZ_TR64_DESC_FILE = 'tr64desc.xml'
     FRITZ_IGD_DESC_FILE = 'igddesc.xml'
     FRITZ_IGD2_DESC_FILE = 'igd2desc.xml'
@@ -1128,6 +1131,7 @@ class FritzDevice:
         self._timeout = 10
         self._session = requests.Session()
         self.connected = False
+        self._reachable = True  # result of the last request
         self.default_connection_service = None
         self.client = None
         self.client_igd = None
@@ -1376,7 +1380,18 @@ class FritzDevice:
 
             # get data and set item value
             item_count += 1
-            if self._update_item_value(item, avm_data_type, index):
+            self._reachable = True
+            successful = self._update_item_value(item, avm_data_type, index)
+
+            # do not wait for the timeout of each item, if the device is not reachable
+            if not self._reachable:
+                # start the next run with the other items, as the device may just not answer the request of this item
+                item_config['next_update'] = current_time + (cycle or self.RETRY_DELAY)
+                self.logger.info('FritzDevice is not reachable. Remaining items will be updated in the next run.')
+                self._clear_data_cache()
+                return
+
+            if successful:
                 # just consecutive errors are counted
                 item_config['error_count'] = 0
             elif self.use_tr064_blacklist:
@@ -1419,6 +1434,7 @@ class FritzDevice:
             data = self._poll_fritz_device(avm_data_type, index, vpn_identifier=vpn_identifier)
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
             # this is no error of the item
+            self._reachable = False
             self.logger.warning(f'Item {item.property.path} not updated, device is not reachable: {type(e).__name__}')
             return True
         except Exception as e:
@@ -1900,6 +1916,8 @@ class FritzDevice:
             try:
                 data = walk_nodes(self, data_args)
             except Exception as e:
+                if isinstance(e, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
+                    self._reachable = False
                 self.logger.warning(f"Poll data from TR064 Client caused Error '{e}'")
                 return
             else:
