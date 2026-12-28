@@ -2918,6 +2918,13 @@ class FritzHome:
 
         start_time = int(time.time())
 
+        # do not request the device, if there is nothing to be updated
+        items = [item for item in self.item_list() if self._is_due(item, start_time, read_all)]
+        if not items:
+            self.logger.debug('No smarthome item is due.')
+            self.initial_read_done = True
+            return
+
         # first update aha device data
         if not self.update_devices():
             self.logger.warning('Update of smarthome devices not successful. No update of item values possible.')
@@ -2925,7 +2932,6 @@ class FritzHome:
 
         update_time = int(time.time())
         self.logger.debug(f'Update of AHA-Device data took {update_time - start_time}s')
-        item_count = 0
 
         # add device statistics to devices if activated and due
         if (
@@ -2935,44 +2941,18 @@ class FritzHome:
             self.last_device_statistics_update = update_time
             self.add_device_statistics_to_devices()
 
-        # iterate over items and get data
-        for item in self.item_list():
+        # iterate over due items and get data
+        for item in items:
             if not self._plugin_instance.alive:
                 return
 
-            # get item config
             item_config = self._plugin_instance.get_item_config(item)
             avm_data_type = item_config['avm_data_type']
             ain = item_config['index']
-            cycle = item_config['avm_data_cycle']
-            next_time = item_config['next_update']
 
-            # Just read items with cycle == 0 at init
-            if cycle == 0 and self.initial_read_done and not read_all:
-                self.logger.debug(f'Item={item.property.path} just read at init. No further update.')
-                continue
+            # set next due date, even if there is no value; otherwise the device would be requested in each run
+            item_config['next_update'] = start_time + item_config['avm_data_cycle']
 
-            # check if item is already due
-            if next_time > update_time and not read_all:
-                # self.logger.debug(f"Item={item.property.path} is not due, yet.")
-                continue
-
-            self.logger.debug(
-                f'Item={item.property.path} with avm_data_type={avm_data_type} and ain={ain} will be updated'
-            )
-
-            # Attributes that are write-only commands with no corresponding read commands are excluded from status updates via update black list:
-            update_black_list = ALL_ATTRIBUTES_WRITEONLY
-            if avm_data_type in update_black_list:
-                self.logger.info(f"avm_data_type '{avm_data_type}' is in update blacklist. Item will not be updated")
-                continue
-
-            # Remove "set_" prefix to set corresponding r/o or r/w item to returned value:
-            if avm_data_type.startswith('set_'):
-                avm_data_type = avm_data_type[len('set_') :]
-
-            # get value
-            item_count += 1
             value = self._get_item_value(ain, avm_data_type)
             if value is None:
                 self.logger.debug(
@@ -2980,16 +2960,25 @@ class FritzHome:
                 )
                 continue
 
-            # set item
             item(value, self._plugin_instance.get_fullname())
-
-            # set next due date
-            item_config['next_update'] = update_time + cycle
 
         # set initial_read_done to True
         self.initial_read_done = True
 
-        self.logger.debug(f'Update of {item_count} AHA-Items took {int(time.time()) - update_time}s')
+        self.logger.debug(f'Update of {len(items)} AHA-Items took {int(time.time()) - update_time}s')
+
+    def _is_due(self, item, current_time: int, read_all: bool) -> bool:
+        """Check, if the item has to be updated"""
+        item_config = self._plugin_instance.get_item_config(item)
+        # write only items have no value to be read
+        if item_config['avm_data_type'] in ALL_ATTRIBUTES_WRITEONLY:
+            return False
+        if read_all:
+            return True
+        # items with cycle == 0 are just read at init
+        if item_config['avm_data_cycle'] == 0 and self.initial_read_done:
+            return False
+        return item_config['next_update'] <= current_time
 
     def _get_item_value(self, ain: str, avm_data_type: str):
         """Return the last value read from the device or None, if it is not available"""

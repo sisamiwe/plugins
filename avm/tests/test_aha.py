@@ -147,6 +147,25 @@ class TestCyclicUpdate(unittest.TestCase):
             self.home.cyclic_item_update(read_all=read_all)
             self.assertEqual(len(item.writes), writes)
 
+    def test_device_is_requested_only_if_items_are_due(self):
+        item, once = self.add_item('energy'), self.add_item('energy', cycle=0)
+        self.add_item('power')
+        self.add_item('set_level')
+        with mock.patch('plugins.avm.time.time') as now:
+            for now.return_value, requests, writes in ((1000, 1, 1), (1030, 1, 1), (1060, 2, 2), (1090, 2, 2)):
+                self.home.cyclic_item_update()
+                self.assertEqual(self.home.update_devices.call_count, requests)
+                self.assertEqual(len(item.writes), writes)
+        self.assertEqual(len(once.writes), 1)
+
+    def test_failed_request_is_repeated(self):
+        item = self.add_item('energy')
+        self.home.update_devices.side_effect = [False, True]
+        with self.assertLogs(level='WARNING'):
+            self.home.cyclic_item_update()
+        self.home.cyclic_item_update()
+        self.assertEqual(len(item.writes), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
