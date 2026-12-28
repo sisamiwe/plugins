@@ -2901,13 +2901,14 @@ class FritzHome:
     COLOR_TEMP_RANGE = {'min': 2700, 'max': 6500}
     HKR_TEMP_RANGE = {'min': 8, 'max': 28, 'discrete': {0: 253, 100: 254}}
 
-    # Element and scale of the statistics by avm_data_type
+    # Element, scale and grid in seconds (None: first statistic of the element) of the statistics by avm_data_type
     STATISTICS = {
-        'statistics_temp': ('temperature', 10),  # raw value in 0.1°C
-        'statistics_hum': ('humidity', 1),  # raw value in percent
-        'statistics_voltage': ('voltage', 1000),  # raw value in 0.001V
-        'statistics_power': ('power', 100),  # raw value in 0.01W
-        'statistics_energy': ('energy', 1),  # raw value in 1Wh
+        'statistics_temp': ('temperature', 10, None),  # raw value in 0.1°C
+        'statistics_hum': ('humidity', 1, None),  # raw value in percent
+        'statistics_voltage': ('voltage', 1000, None),  # raw value in 0.001V
+        'statistics_power': ('power', 100, None),  # raw value in 0.01W
+        'statistics_energy': ('energy', 1, None),  # raw value in 1Wh, monthly values
+        'statistics_energy_daily': ('energy', 1, 86400),  # raw value in 1Wh, daily values
     }
 
     # Use of the AHA-HTTP Interface and state of the REST API, see FritzHomeRest
@@ -3363,9 +3364,8 @@ class FritzHome:
             return None
 
         series = {}
-        for avm_data_type, (name, scale) in self.STATISTICS.items():
-            # just the first statistic is used, if there are several ones with different grids
-            stats = dom.find(f'{name}/stats')
+        for avm_data_type, (name, scale, stats_grid) in self.STATISTICS.items():
+            stats = dom.find(f'{name}/stats' + (f"[@grid='{stats_grid}']" if stats_grid else ''))
             if stats is None or not stats.text:
                 continue
 
@@ -4880,6 +4880,7 @@ class FritzHome:
         statistics_voltage: Union[list, None] = None
         statistics_power: Union[list, None] = None
         statistics_energy: Union[list, None] = None
+        statistics_energy_daily: Union[list, None] = None
 
         def __init__(self, fritz=None, node=None):
             super().__init__(fritz, node)

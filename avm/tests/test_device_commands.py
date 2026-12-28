@@ -152,7 +152,7 @@ class TestDeviceStatistics(unittest.TestCase):
         <voltage><stats count="2" grid="10" datatime="10000">228615,229040</stats></voltage>
         <power><stats count="2" grid="10" datatime="10000">1067,0</stats></power>
         <energy><stats count="1" grid="2678400" datatime="10000">413</stats>
-            <stats count="1" grid="86400" datatime="10000">41</stats></energy>
+            <stats count="3" grid="86400" datatime="1000000">41,0,126</stats></energy>
     </devicestats>"""
     SENSOR = """<devicestats>
         <temperature><stats count="1" grid="900" datatime="10000">200</stats></temperature>
@@ -186,9 +186,11 @@ class TestDeviceStatistics(unittest.TestCase):
         self.assertEqual(socket.statistics_voltage, [[9990, 229.04], [10000, 228.615]])
         self.assertEqual(socket.statistics_power, [[9990, 0.0], [10000, 10.67]])
         self.assertEqual(socket.statistics_energy, [[10000, 413]])
+        self.assertEqual(socket.statistics_energy_daily, [[827200, 126], [913600, 0], [1000000, 41]])
         self.assertFalse(hasattr(socket, 'statistics_hum'))
         self.assertEqual(self.devices['sensor'].statistics_temp, [[10000, 20.0]])
         self.assertEqual(self.devices['sensor'].statistics_hum, [[10000, 55]])
+        self.assertFalse(hasattr(self.devices['sensor'], 'statistics_energy_daily'))
         self.assertEqual(self.home.device_statistics_min_grid, 10)
 
     def test_one_request_for_devices_used_by_items(self):
