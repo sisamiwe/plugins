@@ -5639,6 +5639,11 @@ class Callmonitor:
 
             self._listen_active = True
             self.logger.info('CallMonitor connection restored')
+
+            # the end of the current calls may have been missed, so handle them as ended
+            for call_id in list(self._call_ids.values()):
+                if call_id is not None:
+                    self._parse_line(f';DISCONNECT;{call_id};0;')
             return True
         return False
 

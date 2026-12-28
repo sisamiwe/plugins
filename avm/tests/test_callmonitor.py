@@ -194,6 +194,26 @@ class TestConnection(unittest.TestCase):
             self.send(connection, b'line %d\n' % number)
         self.assertEqual(self.lines, [(thread, f'line {number}') for number in range(5)])
 
+    def test_current_calls_are_ended_after_reconnect(self):
+        del self.monitor._parse_line  # use the real method
+        for event, direction in ((INCOMING_CALL[0], 'incoming'), (OUTGOING_CALL[0], 'outgoing')):
+            with self.subTest(direction=direction):
+                names = ('call_event', f'is_call_{direction}', f'call_event_{direction}')
+                items = {name: Item(None) for name in names}
+                self.monitor._plugin_instance.get_item_list = lambda filter_key, filter_value, items=items: (
+                    [items[filter_value]] if filter_value in items else []
+                )
+                connection = self.accept()
+                connection.sendall(f'28.12.26 10:00:00;{event}\n'.encode())
+                self.assertTrue(items[f'call_event_{direction}'].written.wait(5))
+                items[f'is_call_{direction}'].written.clear()
+                connection.shutdown(socket.SHUT_RDWR)
+
+                self.assertTrue(items[f'is_call_{direction}'].written.wait(5))
+                self.assertEqual([value for value, _ in items[f'is_call_{direction}'].writes], [True, False])
+                for name in ('call_event', f'call_event_{direction}'):
+                    self.assertEqual(items[name].writes[-1][0], 'disconnect')
+
     def test_split_line_and_character(self):
         self.send(self.accept(), b'M\xc3', b'\xbcller', b';1\n')
         self.assertEqual([line for _, line in self.lines], ['Müller;1'])
