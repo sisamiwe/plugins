@@ -2953,7 +2953,7 @@ class FritzHome:
                 continue
 
             # check if item is already due
-            if next_time > update_time:
+            if next_time > update_time and not read_all:
                 # self.logger.debug(f"Item={item.property.path} is not due, yet.")
                 continue
 

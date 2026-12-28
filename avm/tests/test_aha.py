@@ -6,7 +6,7 @@ from unittest import mock
 from xml.etree import ElementTree
 
 from plugins.avm import FritzHome, FritzHomeRest
-from plugins.avm.tests.test_plugin_lifecycle import create_plugin
+from plugins.avm.tests.test_plugin_lifecycle import Item, create_plugin
 
 
 def create_home(home_class=FritzHome):
@@ -119,6 +119,33 @@ class TestBattery(unittest.TestCase):
         device = FritzHome.FritzhomeDevice(create_home(), node=node)
         self.assertEqual(device.battery_level, 70)
         self.assertIs(device.battery_low, False)
+
+
+class TestCyclicUpdate(unittest.TestCase):
+    def setUp(self):
+        self.home = create_home()
+        self.home._devices = {'1': SimpleNamespace(energy=5, power=None)}
+        self.home.update_devices = mock.Mock(return_value=True)
+        self.item_configs = {}
+        plugin = self.home._plugin_instance
+        plugin.get_item_config = self.item_configs.get
+        plugin.get_item_list = lambda filter_key, filter_value: list(self.item_configs)
+
+    def add_item(self, avm_data_type, cycle=60):
+        item = Item(None)
+        self.item_configs[item] = {
+            'avm_data_type': avm_data_type,
+            'index': '1',
+            'avm_data_cycle': cycle,
+            'next_update': 0,
+        }
+        return item
+
+    def test_read_all_updates_items_not_due(self):
+        item = self.add_item('energy')
+        for read_all, writes in ((False, 1), (False, 1), (True, 2)):
+            self.home.cyclic_item_update(read_all=read_all)
+            self.assertEqual(len(item.writes), writes)
 
 
 if __name__ == '__main__':
