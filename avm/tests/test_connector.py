@@ -163,6 +163,16 @@ class TestAhaWithConnector(unittest.TestCase):
         self.assertIs(home.aha_request('getswitchstate', '12345', result_type='bool'), True)
         self.assertEqual(home.connector.sid, SID_1)
 
+    def test_parameters_of_content_type_are_optional(self):
+        for parameters in ('', '; charset=utf-8', ';charset=utf-8; version=1'):
+            with self.subTest(parameters=parameters):
+                home = self.create_home(
+                    SimpleNamespace(status_code=200, headers={'content-type': f'text/plain{parameters}'}, text='215\n'),
+                    SimpleNamespace(status_code=200, headers={'content-type': f'text/xml{parameters}'}, text='<list/>'),
+                )
+                self.assertEqual(home.aha_request('gettemperature', '12345', result_type='int'), 215)
+                self.assertEqual(home.aha_request('getdevicelistinfos').tag, 'list')
+
     def test_refused_request_neither_renews_nor_logs_sid(self):
         for result in (
             [SimpleNamespace(status_code=400)],

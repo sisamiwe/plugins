@@ -3229,8 +3229,8 @@ class FritzHome:
             self.logger.warning(f"Error '{e}' occurred during requesting AHA Interface")
             return None
 
-        content_type, charset = [item.strip() for item in header.split(';')]
-        # encoding = charset.split("=")[-1].strip()
+        # the header may contain further parameters like charset
+        content_type = header.split(';')[0].strip().lower()
 
         if content_type == 'text/xml':
             self.last_request = content
