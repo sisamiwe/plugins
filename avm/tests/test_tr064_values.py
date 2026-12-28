@@ -102,5 +102,18 @@ class TestCyclicUpdate(unittest.TestCase):
         self.assertEqual(self.config['error_count'], 2)
 
 
+class TestCalllist(unittest.TestCase):
+    def test_current_calllist_is_returned(self):
+        plugin = create_plugin()
+        plugin.get_parameter_value = {'call_monitor_incoming_filter': '1234'}.get
+        device = create_device(plugin)
+        device.get_calllist = mock.Mock(side_effect=[['old'], ['new'], ['other']])
+        self.assertEqual(plugin.get_calllist(), ['old'])
+        self.assertEqual(plugin.get_calllist(), ['new'])
+        device.get_calllist.assert_called_with('1234')
+        self.assertEqual(plugin.get_calllist('5678'), ['other'])
+        device.get_calllist.assert_called_with('5678')
+
+
 if __name__ == '__main__':
     unittest.main()

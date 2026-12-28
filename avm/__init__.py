@@ -912,10 +912,9 @@ class AVM(SmartPlugin):
 
     @NoAttributeError
     def get_calllist(self, filter_incoming: str = ''):
-        if filter_incoming:
-            return self.fritz_device.get_calllist(filter_incoming) if self.fritz_device else None
-        else:
-            return self.fritz_device.get_calllist_from_cache() if self.fritz_device else None
+        # the filter of the plugin configuration is used by default
+        filter_incoming = filter_incoming or self.get_parameter_value('call_monitor_incoming_filter') or ''
+        return self.fritz_device.get_calllist(filter_incoming) if self.fritz_device else None
 
     @NoAttributeError
     def get_phone_name(self, index: int = 1):
@@ -1105,7 +1104,6 @@ class FritzDevice:
         self.log_entry_count = log_entry_count
         self._call_monitor_incoming_filter = call_monitor_incoming_filter
         self._data_cache = {}
-        self._calllist_cache = []
         self._timeout = 10
         self._session = requests.Session()
         self.connected = False
@@ -2144,12 +2142,6 @@ class FritzDevice:
         else:
             self.logger.error('Phonebook not available on the FritzDevice')
             return {}
-
-    def get_calllist_from_cache(self) -> list:
-        """returns the cached calllist when all items are initialized. The filter set by plugin.yaml is applied."""
-        if not self._calllist_cache:
-            self._calllist_cache = self.get_calllist(self._call_monitor_incoming_filter)
-        return self._calllist_cache
 
     def get_calllist(self, filter_incoming: str = '') -> list:
         """request calllist from AVM Device"""
