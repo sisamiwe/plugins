@@ -3515,11 +3515,12 @@ class FritzHome:
             self.logger.error(f'set_hue: hue value must be between 0 and 359. hue set to {hue}')
 
         saturation = getattr(self.get_devices_as_dict()[ain], 'saturation', None)
-        if saturation:
+        if saturation is not None:
             self.logger.debug(f'set_hue: {hue=}, {saturation=}')
             self.set_color(ain, hs=[int(hue), saturation], duration=duration, mapped=False)
             return True
 
+        self.logger.warning(f"set_hue: current saturation of '{ain}' is not available, hue can not be set")
         return False
 
     @NoKeyOrAttributeError
@@ -3542,11 +3543,12 @@ class FritzHome:
             )
 
         hue = getattr(self.get_devices_as_dict()[ain], 'hue', None)
-        if hue:
+        if hue is not None:
             self.logger.debug(f'success: set_saturation: {saturation=}, hue {hue=}')
             self.set_color(ain, hs=[hue, int(saturation)], duration=duration, mapped=False)
             return True
 
+        self.logger.warning(f"set_saturation: current hue of '{ain}' is not available, saturation can not be set")
         return False
 
     @NoKeyOrAttributeError
@@ -3568,17 +3570,18 @@ class FritzHome:
             self.logger.error(f'set_unmapped_hue: hue value must be between 0 and 359. hue set to {hue}')
 
         saturation = getattr(self.get_devices_as_dict()[ain], 'unmapped_saturation', None)
-        if not saturation:
+        if saturation is None:
             self.logger.info(
                 "set_unmapped_hue: unable to get value for 'unmapped_saturation', try to use value for 'saturation'"
             )
             saturation = getattr(self.get_devices_as_dict()[ain], 'saturation', None)
 
-        if saturation:
+        if saturation is not None:
             self.logger.debug(f'set_unmapped_hue: hue {hue}, saturation {saturation}')
             self.set_color(ain, hs=[int(hue), saturation], duration=duration, mapped=False)
             return True
 
+        self.logger.warning(f"set_unmapped_hue: current saturation of '{ain}' is not available, hue can not be set")
         return False
 
     @NoKeyOrAttributeError
@@ -3603,17 +3606,20 @@ class FritzHome:
             )
 
         hue = getattr(self.get_devices_as_dict()[ain], 'unmapped_hue', None)
-        if not hue:
+        if hue is None:
             self.logger.info(
                 "set_unmapped_saturation: unable to get value for 'unmapped_hue', try to use value for 'hue'"
             )
             hue = getattr(self.get_devices_as_dict()[ain], 'hue', None)
 
-        if hue:
+        if hue is not None:
             self.logger.debug(f'success: set_unmapped_saturation: {saturation=}, {hue=}')
             self.set_color(ain, hs=[hue, int(saturation)], duration=duration, mapped=False)
             return True
 
+        self.logger.warning(
+            f"set_unmapped_saturation: current hue of '{ain}' is not available, saturation can not be set"
+        )
         return False
 
     def get_colors(self, ain: str) -> dict:
@@ -4600,16 +4606,17 @@ class FritzHome:
                 self.supported_color_mode = int(colorcontrol_element.attrib.get('supported_modes'))
                 self.fullcolorsupport = bool(to_int(colorcontrol_element.attrib.get('fullcolorsupport')))
                 self.mapped = bool(to_int(colorcontrol_element.attrib.get('mapped')))
-                self.hue = get_node_value_as_int(colorcontrol_element, 'hue')
-                self.saturation = get_node_value_as_int(colorcontrol_element, 'saturation')
-                self.unmapped_hue = get_node_value_as_int(colorcontrol_element, 'unmapped_hue')
-                self.unmapped_saturation = get_node_value_as_int(colorcontrol_element, 'unmapped_saturation')
+                self.hue = get_optional_node_value_as_int(colorcontrol_element, 'hue')
+                self.saturation = get_optional_node_value_as_int(colorcontrol_element, 'saturation')
+                self.unmapped_hue = get_optional_node_value_as_int(colorcontrol_element, 'unmapped_hue')
+                self.unmapped_saturation = get_optional_node_value_as_int(colorcontrol_element, 'unmapped_saturation')
                 self.colortemperature = get_node_value_as_int(colorcontrol_element, 'temperature')
 
                 if self.mapped:
-                    self.color = [self.hue, self.saturation]
+                    color = [self.hue, self.saturation]
                 else:
-                    self.color = [self.unmapped_hue, self.unmapped_saturation]
+                    color = [self.unmapped_hue, self.unmapped_saturation]
+                self.color = None if None in color else color
 
                 self.logger.debug(f'FritzColor: created color={self.color} with mapped={self.mapped}')
 
@@ -4627,8 +4634,7 @@ class FritzHome:
                     if simpleonoff is False:
                         level = 0
 
-                self.hsv = self.color.copy()
-                self.hsv.append(level)
+                self.hsv = None if self.color is None else [*self.color, level]
 
         def get_colors(self):
             """Get the supported colors."""
@@ -5996,6 +6002,11 @@ def get_node_value_as_int(elem, node) -> int:
         return 0
     except ValueError:
         return 0
+
+
+def get_optional_node_value_as_int(elem, node) -> Union[int, None]:
+    """Return the value or None, if it is not contained or empty"""
+    return get_node_value_as_int(elem, node) if get_node_value(elem, node) else None
 
 
 def get_node_value_as_int_as_bool(elem, node) -> bool:

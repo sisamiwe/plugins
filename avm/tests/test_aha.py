@@ -72,6 +72,39 @@ class TestColor(unittest.TestCase):
                 self.assertEqual(lamp.color, color)
                 self.assertEqual(lamp.hsv, [*color, 128])
 
+    def test_hue_and_saturation_zero_are_valid(self):
+        home = create_home()
+        home.set_color = mock.Mock()
+        create_lamp(home, hue='<hue>0</hue>', saturation='<saturation>0</saturation>')
+        self.assertTrue(home.set_saturation('1', 100))
+        self.assertEqual(home.set_color.call_args.kwargs['hs'], [0, 100])
+        self.assertTrue(home.set_hue('1', 100))
+        self.assertEqual(home.set_color.call_args.kwargs['hs'], [100, 0])
+
+        home._devices['1'].unmapped_hue = home._devices['1'].unmapped_saturation = 0
+        self.assertTrue(home.set_unmapped_saturation('1', 100))
+        self.assertEqual(home.set_color.call_args.kwargs['hs'], [0, 100])
+        self.assertTrue(home.set_unmapped_hue('1', 100))
+        self.assertEqual(home.set_color.call_args.kwargs['hs'], [100, 0])
+
+    def test_missing_color_is_logged(self):
+        # the device does not deliver hue and saturation, if a color temperature is set
+        home = create_home()
+        home.set_color = mock.Mock()
+        lamp = create_lamp(home, mapped=1, hue='<hue/>', saturation='<saturation/>')
+        self.assertIsNone(lamp.hue)
+        self.assertIsNone(lamp.color)
+        self.assertIsNone(lamp.hsv)
+        for function in (home.set_hue, home.set_saturation):
+            with self.assertLogs(level='WARNING'):
+                self.assertFalse(function('1', 100))
+        home.set_color.assert_not_called()
+
+        lamp.unmapped_hue = lamp.unmapped_saturation = None
+        for function in (home.set_unmapped_hue, home.set_unmapped_saturation):
+            with self.assertLogs(level='WARNING'):
+                self.assertFalse(function('1', 100))
+
 
 if __name__ == '__main__':
     unittest.main()
