@@ -245,10 +245,19 @@
                         {{ _('nicht aktiviert') }}
                     {% elif p.fritz_home.rest_active %}
                         {{ _('aktiv') }}
-                    {% elif p.fritz_home.rest_error and not p.fritz_home.aha_enabled %}
-                        {{ _('nicht verfügbar') }} ({{ p.fritz_home.rest_error }})
                     {% elif p.fritz_home.rest_error %}
-                        {{ _('nicht verfügbar, AHA wird genutzt') }} ({{ p.fritz_home.rest_error }})
+                        {{ _('nicht verfügbar') }} ({{ p.fritz_home.rest_error }})
+                    {% else %}
+                        {{ _('noch nicht abgefragt') }}
+                    {% endif %}
+                    &nbsp;|&nbsp;
+                    <strong>{{ _('AHA') }}: </strong>
+                    {% if not p.fritz_home.aha_enabled %}
+                        {{ _('nicht aktiviert') }}
+                    {% elif p.fritz_home.rest_active %}
+                        {{ _('ergänzend') }}
+                    {% elif p.fritz_home.last_request %}
+                        {{ _('aktiv') }}
                     {% else %}
                         {{ _('noch nicht abgefragt') }}
                     {% endif %}

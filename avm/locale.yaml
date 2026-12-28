@@ -43,7 +43,8 @@ plugin_translations:
     'aktiv': {'de': '=', 'en': 'active', 'fr': ''}
     'nicht aktiviert': {'de': '=', 'en': 'not activated', 'fr': ''}
     'nicht verfügbar': {'de': '=', 'en': 'not available', 'fr': ''}
-    'nicht verfügbar, AHA wird genutzt': {'de': '=', 'en': 'not available, AHA is used', 'fr': ''}
+    'AHA': {'de': '=', 'en': '=', 'fr': ''}
+    'ergänzend': {'de': '=', 'en': 'in addition', 'fr': ''}
     'noch nicht abgefragt': {'de': '=', 'en': 'not requested yet', 'fr': ''}
     'Szenario': {'de': '=', 'en': 'Scenario', 'fr': ''}
     'Vorlage': {'de': '=', 'en': 'Template', 'fr': ''}

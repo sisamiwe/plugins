@@ -1041,8 +1041,8 @@ Zeile das Icon in der Spalte **Web Interface** anklicken.
 
 Es werden nur die Tabs angezeigt, deren Funktionen im Plugin aktiviert sind bzw. die von Fritzdevice unterstützt werden.
 
-Im Kopf der Seite wird angezeigt, ob die Verbindungen zum Gerät bestehen und ob die Smart Home REST API aktiv ist. Kann sie
-nicht genutzt werden, steht dort der Grund.
+Im Kopf der Seite wird angezeigt, ob die Verbindungen zum Gerät bestehen und welche Schnittstellen für Smarthome Geräte
+aktiv sind (REST-API und AHA). Kann die REST API nicht genutzt werden, steht dort der Grund.
 
 Im WebIF stehen folgende Reiter zur Verfügung. Die Abbildungen können vom aktuellen Stand abweichen.
 
