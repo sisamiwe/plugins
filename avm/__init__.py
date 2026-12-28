@@ -4236,15 +4236,10 @@ class FritzHome:
             self.connected = get_node_value_as_int_as_bool(node, 'present')
             self.tx_busy = get_node_value_as_int_as_bool(node, 'txbusy')
 
-            try:
-                self.battery_low = get_node_value_as_int_as_bool(node, 'batterylow')
-            except AttributeError:
-                pass
-
-            try:
-                self.battery_level = get_node_value_as_int(node, 'battery')
-            except AttributeError:
-                pass
+            # not contained for devices without battery
+            battery_low = get_optional_node_value_as_int(node, 'batterylow')
+            self.battery_low = None if battery_low is None else bool(battery_low)
+            self.battery_level = get_optional_node_value_as_int(node, 'battery')
 
         # General
         def get_present(self):
@@ -4299,16 +4294,6 @@ class FritzHome:
             for element in node.findall('button'):
                 button = FritzHome.FritzhomeButton(element)
                 self.buttons[button.button_identifier] = button
-
-            try:
-                self.battery_low = get_node_value_as_int_as_bool(node, 'batterylow')
-            except AttributeError:
-                pass
-
-            try:
-                self.battery_level = get_node_value_as_int(node, 'battery')
-            except AttributeError:
-                pass
 
         def get_button_by_ain(self, ain):
             return self.buttons[ain]

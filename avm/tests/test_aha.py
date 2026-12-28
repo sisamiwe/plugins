@@ -106,5 +106,20 @@ class TestColor(unittest.TestCase):
                 self.assertFalse(function('1', 100))
 
 
+class TestBattery(unittest.TestCase):
+    def test_device_without_battery_has_no_value(self):
+        lamp = create_lamp(create_home())
+        self.assertIsNone(lamp.battery_level)
+        self.assertIsNone(lamp.battery_low)
+
+    def test_device_with_battery(self):
+        node = ElementTree.fromstring(DEVICE.format(mapped=0, hue='', saturation=''))
+        for name, value in (('battery', '70'), ('batterylow', '0')):
+            ElementTree.SubElement(node, name).text = value
+        device = FritzHome.FritzhomeDevice(create_home(), node=node)
+        self.assertEqual(device.battery_level, 70)
+        self.assertIs(device.battery_low, False)
+
+
 if __name__ == '__main__':
     unittest.main()
