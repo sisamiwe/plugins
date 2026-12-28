@@ -773,10 +773,12 @@ class AVM(SmartPlugin):
     def log_level(self):
         return self.logger.getEffectiveLevel()
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def monitoring_service_connect(self):
         if self.monitoring_service:
             self.monitoring_service.connect()
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def monitoring_service_disconnect(self):
         if self.monitoring_service:
             self.monitoring_service.disconnect()
@@ -1132,6 +1134,7 @@ class FritzDevice:
     def item_list(self):
         return self._plugin_instance.get_tr064_items()
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def manufacturer_name(self):
         return self._poll_fritz_device('manufacturer')
 
@@ -1147,6 +1150,7 @@ class FritzDevice:
     def description(self):
         return self._poll_fritz_device('description')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def safe_port(self):
         return self._poll_fritz_device('security_port')
 
@@ -1805,6 +1809,7 @@ class FritzDevice:
                 if data is not None:
                     item(data, self._plugin_instance.get_fullname())
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_wlan(self, wlan_index: int):
         """
         Get WLAN ON/OFF State
@@ -1844,6 +1849,7 @@ class FritzDevice:
         args = {'NewX_AVM_DE_WPSEnable': int(wps_enable)}
         return self._set_fritz_device('set_wps', args, wlan_index)
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_wps(self, wlan_index: int):
         """
         Get WPS state
@@ -1870,6 +1876,7 @@ class FritzDevice:
         args = {'NewIndex': tam_index, 'NewEnable': int(new_enable)}
         return self._set_fritz_device('set_tam', args)
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_tam(self, tam_index: int = 0):
         """
         Get TAM
@@ -2779,6 +2786,7 @@ class FritzHome:
         """
         return self._get_listinfo_elements('device')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_device_element(self, ain: str):
         """
         Get the DOM element for the specified device.
@@ -2814,12 +2822,14 @@ class FritzHome:
         """
         return self.get_devices_as_dict().get(ain)
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_device_present(self, ain: str):
         """
         Get the device presence.
         """
         return self.aha_request('getswitchpresent', ain=ain, result_type='bool')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_device_name(self, ain: str):
         """
         Get the device name.
@@ -2918,6 +2928,7 @@ class FritzHome:
         else:
             return self.set_switch_state_off(ain)
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_switch_power(self, ain: str):
         """
         Get the switch power consumption in W.
@@ -2927,6 +2938,7 @@ class FritzHome:
         if isinstance(value, int):
             return value / 1000  # value in 0.001W
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_switch_energy(self, ain: str):
         """
         Get the switch energy in Wh.
@@ -2935,6 +2947,7 @@ class FritzHome:
 
     # thermostat-related methods
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_temperature(self, ain: str):
         """
         Get the device temperature sensor value.
@@ -3026,12 +3039,14 @@ class FritzHome:
         """
         return self.get_devices_as_dict()[ain].hkr_boost
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_comfort_temperature(self, ain: str):
         """
         Get the thermostate comfort temperature.
         """
         return self._get_temperature(ain, 'gethkrkomfort')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_eco_temperature(self, ain: str):
         """
         Get the thermostate eco temperature.
@@ -3052,6 +3067,7 @@ class FritzHome:
         """
         return self.aha_request('setsimpleonoff', ain=ain, param={'onoff': 1}, result_type='bool')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def set_state_toggle(self, ain: str):
         """
         Toggle the switch/actuator/lightbulb state.
@@ -3130,20 +3146,24 @@ class FritzHome:
     def _set_blind_state(self, ain: str, state: str) -> None:
         self.aha_request('setblind', ain=ain, param={'target': state})
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def set_blind_open(self, ain: str) -> None:
         """Open the blind."""
         self._set_blind_state(ain, 'open')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def set_blind_close(self, ain: str) -> None:
         """Close the blind."""
         self._set_blind_state(ain, 'close')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def set_blind_stop(self, ain: str) -> None:
         """Stop the blind."""
         self._set_blind_state(ain, 'stop')
 
     # Color-related methods
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def _get_colordefaults(self, ain: str):
         """
         Get colour defaults
@@ -3271,6 +3291,7 @@ class FritzHome:
         )
         return False
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_colors(self, ain: str) -> dict:
         """
         Get colors (HSV-space) supported by this lightbulb.
@@ -3376,6 +3397,7 @@ class FritzHome:
         self.logger.debug(f"set_hsv: in mapped '{mapped}': result_hs={result_hs}, result_l={result_l}")
         return bool(result_hs) and bool(result_l)
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def set_color_discrete(self, ain: str, hue: int, duration: int = 0):
         """
         Set Led color to the closest discrete hue value. Currently, only those are supported for FritzDect500 RGB LED bulbs
@@ -3422,6 +3444,7 @@ class FritzHome:
 
         return self.aha_request('setcolor', ain=ain, param=param, result_type='int')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_color_temps(self, ain: str):
         """
         Get temperatures supported by this lightbulb.
@@ -3460,6 +3483,7 @@ class FritzHome:
 
     # Template-related methods
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def update_templates(self):
         """
         Update templates
@@ -3485,18 +3509,21 @@ class FritzHome:
             pass
         return True
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_template_elements(self):
         """
         Get the DOM elements for the template list.
         """
         return self._get_listinfo_elements('template')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_templates(self):
         """
         Get the list of all known templates.
         """
         return list(self.get_templates_as_dict().values())
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_templates_as_dict(self):
         """
         Get the list of all known templates.
@@ -3505,6 +3532,7 @@ class FritzHome:
             self.update_templates()
         return self._templates
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     @NoAttributeError
     def get_template_by_ain(self, ain: str):
         """
@@ -3512,6 +3540,7 @@ class FritzHome:
         """
         return self.get_templates_as_dict()[ain]
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def apply_template(self, ain: str):
         """
         Applies a template.
@@ -3682,6 +3711,7 @@ class FritzHome:
             if self._has_feature(FritzHome.FritzhomeDeviceFeatures.HUM_SENSOR):
                 self.device_functions.append('humidity_sensor')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     class FritzhomeTemplate(FritzhomeEntityBase):
         """The Fritzhome Template class."""
 
@@ -3757,6 +3787,7 @@ class FritzHome:
             self.battery_level = get_optional_node_value_as_int(node, 'battery')
 
         # General
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_present(self):
             """Check if the device is present."""
             return self._fritz.get_device_present(self.ain)
@@ -3810,6 +3841,7 @@ class FritzHome:
                 button = FritzHome.FritzhomeButton(element)
                 self.buttons[button.button_identifier] = button
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_button_by_ain(self, ain):
             return self.buttons[ain]
 
@@ -3851,6 +3883,7 @@ class FritzHome:
             if not self.connected:
                 return
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def has_light(self):
             """Check if the device has LightBulb function."""
             return self._has_feature(FritzHome.FritzhomeDeviceFeatures.LIGHT)
@@ -3888,10 +3921,12 @@ class FritzHome:
                 else:
                     self.current = 0.0
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_switch_power(self):
             """The switch state."""
             return self._fritz.get_switch_power(self.ain)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_switch_energy(self):
             """Get the switch energy."""
             return self._fritz.get_switch_energy(self.ain)
@@ -3904,6 +3939,7 @@ class FritzHome:
             if not self.connected:
                 return
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def has_repeater(self):
             """Check if the device has repeater function."""
             return self._has_feature(FritzHome.FritzhomeDeviceFeatures.DECT_REPEATER)
@@ -3977,6 +4013,7 @@ class FritzHome:
                 self.temperature_offset = get_node_value_as_float_10(temperature_element, 'offset')  # value in 0.1 °C
                 self.current_temperature = get_node_value_as_float_10(temperature_element, 'celsius')  # value in 0.1 °C
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_temperature(self):
             """Get the device temperature value."""
             return self._fritz.get_temperature(self.ain)
@@ -4042,6 +4079,7 @@ class FritzHome:
                 self.nextchange_endperiod = get_node_value_as_int(nextchange_element, 'endperiod')
                 self.nextchange_temperature = get_temp_from_node(nextchange_element, 'tchange')
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_temperature(self):
             """Get the device temperature value."""
             return self._fritz.get_temperature(self.ain)
@@ -4062,14 +4100,17 @@ class FritzHome:
             """Set the thermostate to window open."""
             return self._fritz.set_boost(self.ain, seconds)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_comfort_temperature(self):
             """Get the thermostate comfort temperature."""
             return self._fritz.get_comfort_temperature(self.ain)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_eco_temperature(self):
             """Get the thermostate eco temperature."""
             return self._fritz.get_eco_temperature(self.ain)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_hkr_state(self):
             """Get the thermostate state."""
             return {
@@ -4079,6 +4120,7 @@ class FritzHome:
                 self.temperature_comfort: 'comfort',
             }.get(self.target_temperature, 'manual')
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def set_hkr_state(self, state):
             """Set the state of the thermostat.
             Possible values for state are: 'on', 'off', 'comfort', 'eco'.
@@ -4117,14 +4159,17 @@ class FritzHome:
                 self.endpositionsset = get_node_value_as_int_as_bool(blind_element, 'endpositionsset')
                 self.blind_mode = get_node_value(blind_element, 'mode')
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def set_blind_open(self):
             """Open the blind."""
             self._fritz.set_blind_open(self.ain)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def set_blind_close(self):
             """Close the blind."""
             self._fritz.set_blind_close(self.ain)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def set_blind_stop(self):
             """Stop the blind."""
             self._fritz.set_blind_stop(self.ain)
@@ -4163,6 +4208,7 @@ class FritzHome:
             self.simpleonoff = True
             self._fritz.set_state_on(self.ain)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def set_state_toggle(self):
             """Toggle light bulb state."""
             self.simpleonoff = not self.simpleonoff
@@ -4270,6 +4316,7 @@ class FritzHome:
 
                 self.hsv = None if self.color is None else [*self.color, level]
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_colors(self):
             """Get the supported colors."""
             if self.has_color():
@@ -4282,11 +4329,13 @@ class FritzHome:
             if self.has_color():
                 self._fritz.set_color(self.ain, hsv, duration, True)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def set_unmapped_color(self, hsv, duration=0):
             """Set unmapped HSV color (Free color selection)."""
             if self.has_color():
                 self._fritz.set_color(self.ain, hsv, duration, False)
 
+        # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_color_temps(self):
             """Get the supported color temperatures energy."""
             if self.has_color():
@@ -4321,6 +4370,7 @@ class FritzHome:
             if humidity_element:
                 self.humidity = get_node_value_as_int(humidity_element, 'rel_humidity')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     class FritzhomeDeviceHanFunUnit(FritzhomeDeviceBase):
         """The Fritzhome Device class."""
 
@@ -4845,6 +4895,7 @@ class FritzHomeRest(FritzHome):
             return super().set_state_off(ain)
         return self._put_unit(ain, {'onOffInterface': {'active': False}})
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def set_state_toggle(self, ain: str):
         value = self._read_rest_value(ain, 'simpleonoff')
         if value is None:
@@ -5174,6 +5225,7 @@ class Callmonitor:
         """Returns duration item list of items for outgoing direction"""
         return self._plugin_instance.get_item_list(filter_key='direction', filter_value='out')
 
+    # Deprecated: not used by the plugin anymore, will be removed in a future version
     def item_count_total(self):
         """Returns number of monitor items (all items of MonitoringService service)"""
         return len(self.item_list())
