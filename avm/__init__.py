@@ -1269,7 +1269,7 @@ class FritzDevice:
         self.logger.debug(f'Update of {item_count} TR064-Items took {int(time.time()) - current_time}s')
 
     def _update_item_value(self, item, avm_data_type: str, index: str) -> bool:
-        """Polls data and set item value; Return True if action was successful, else False"""
+        """Polls data and set item value; Return False if the item caused an error, else True"""
 
         try:
             vpn_identifier = None
@@ -1295,9 +1295,16 @@ class FritzDevice:
                 f"Error {data} '{self.ERROR_CODES.get(data, None)}' occurred during update of item={item} with avm_data_type={avm_data_type} and index={index}. Check item configuration regarding supported/activated function of AVM device. "
             )
             return False
-        else:
+
+        # the item keeps its value, if there is no value, e.g. if the device is not reachable
+        if data is not None:
             item(data, self._plugin_instance.get_fullname())
-            return True
+        return True
+
+    def _get_state(self, avm_data_type: str, index: int) -> Union[bool, None]:
+        """Read a state from the device; Return None, if it is not available"""
+        data = self._poll_fritz_device(avm_data_type, index, enforce_read=True)
+        return data if isinstance(data, bool) else None
 
     def _poll_fritz_device(self, avm_data_type: str, index=None, enforce_read: bool = False, vpn_identifier=None):
         """
@@ -1694,7 +1701,9 @@ class FritzDevice:
 
         # correct data / adapt type of data
         if avm_data_type in str_to_bool:
-            data = data == str_to_bool[avm_data_type]
+            # keep error codes and missing values, they must not be taken for False
+            if isinstance(data, str):
+                data = data == str_to_bool[avm_data_type]
         elif avm_data_type == 'aha_device':
             # keep error codes and missing values, they must not be taken for OFF
             data = {'ON': True, 'OFF': False}.get(data, data)
@@ -2161,7 +2170,7 @@ class FritzDevice:
         if self.debug_log:
             self.logger.debug(f'get_wlan called: wlan_index={wlan_index}')
 
-        return self._poll_fritz_device('wlanconfig', wlan_index, enforce_read=True)
+        return self._get_state('wlanconfig', wlan_index)
 
     def get_wlan_devices(self, wlan_index: int = 0):
         """Get all WLAN Devices connected to AVM-Device"""
@@ -2224,7 +2233,7 @@ class FritzDevice:
         uses: https://avm.de/fileadmin/user_upload/Global/Service/Schnittstellen/x_tam.pdf
         """
         # return self.client.InternetGatewayDevice.X_AVM_DE_TAM.GetInfo(NewIndex=tam_index)['NewEnable']
-        return self._poll_fritz_device('tam', tam_index, enforce_read=True)
+        return self._get_state('tam', tam_index)
 
     def get_tam_list(self, tam_index: int = 0):
         """
@@ -2295,7 +2304,7 @@ class FritzDevice:
     def get_deflection(self, deflection_id: int = 0):
         """Get Deflection state of deflection_id"""
         # return self.client.InternetGatewayDevice.X_AVM_DE_OnTel.GetDeflection(NewDeflectionId=deflection_id)['NewEnable']
-        return self._poll_fritz_device('deflection_enable', deflection_id, enforce_read=True)
+        return self._get_state('deflection_enable', deflection_id)
 
     def get_number_of_deflections(self):
         """Get number of deflections"""
