@@ -3091,52 +3091,43 @@ class FritzHome:
         :return:             tuple with content_type, response (as text or json depending on content_type)
         """
 
-        if params is None:
-            params = {}
+        def send(sid):
+            # do not add the Session ID to params, as these are logged
+            return self.connector.session.get(
+                url=url, params={**(params or {}), 'sid': sid}, verify=self.connector.verify, timeout=self._timeout
+            )
 
-        def get_sid():
-            """
-            Generator to provide the sid two times in case the first try failed.
-            This can happen on an invalid or expired sid. In this case the sid is regenerated for the second try.
-            """
+        try:
             sid = self.connector.sid
-            yield sid
-            yield self.connector.renew_sid(sid)
-
-        response = None
-        request_error = None
-        for sid in get_sid():
-            params['sid'] = sid
-            response = None
-
             try:
-                response = self.connector.session.get(
-                    url=url, params=params, verify=self.connector.verify, timeout=self._timeout
-                )
+                response = send(sid)
             except requests.exceptions.Timeout:
-                if self._timeout < 31:
-                    self._timeout += 5
-                    msg = f'HTTP request timed out. Timeout extended by 5s to {self._timeout}'
-                else:
-                    msg = 'HTTP request timed out.'
-                self.logger.info(msg)
-                raise FritzHttpTimeoutError(msg)
-            except requests.exceptions.RequestException as e:
-                request_error = e
-                self.logger.warning(f'Exception occurred in session get: {e}')
-                continue
+                raise
+            except requests.exceptions.ConnectionError:
+                # the device may have closed the connection of the session
+                response = send(sid)
+            if response.status_code == 403:
+                # the Session ID is invalid or expired
+                response = send(self.connector.renew_sid(sid))
+        except requests.exceptions.Timeout:
+            if self._timeout < 31:
+                self._timeout += 5
+                msg = f'HTTP request timed out. Timeout extended by 5s to {self._timeout}'
             else:
-                if response.status_code == 200:
-                    content_type = response.headers.get('content-type')
-                    if not content_type:
-                        raise FritzHttpInterfaceError('HTTP response has no content-type header.')
-                    if 'json' in content_type:
-                        return content_type, response.json()
-                    return content_type, response.text
+                msg = 'HTTP request timed out.'
+            self.logger.info(msg)
+            raise FritzHttpTimeoutError(msg) from None
+        except requests.exceptions.RequestException as e:
+            # the text of the error contains the url including the Session ID
+            raise FritzHttpInterfaceError(f'HTTP request failed: {type(e).__name__}') from None
 
-        if response is None:
-            msg = f'HTTP request failed after SID retry: {request_error!r}'
-            raise FritzHttpInterfaceError(msg)
+        if response.status_code == 200:
+            content_type = response.headers.get('content-type')
+            if not content_type:
+                raise FritzHttpInterfaceError('HTTP response has no content-type header.')
+            if 'json' in content_type:
+                return content_type, response.json()
+            return content_type, response.text
 
         if response.status_code == 403:
             msg = f"{response.status_code!r} Forbidden: 'Session-ID ungültig oder Benutzer nicht autorisiert'"

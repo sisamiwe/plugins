@@ -153,7 +153,28 @@ class TestAhaWithConnector(unittest.TestCase):
         home = self.create_home(offline, offline)
         with self.assertLogs(home.logger, 'WARNING') as logs:
             self.assertIsNone(home.aha_request('getswitchstate', '12345'))
-        self.assertIn('Login request failed', logs.output[-1])
+        self.assertIn('HTTP request failed: ConnectionError', logs.output[-1])
+
+    def test_closed_connection_is_repeated_with_same_sid(self):
+        home = self.create_home(
+            requests.exceptions.ConnectionError('closed'),
+            SimpleNamespace(status_code=200, headers={'content-type': 'text/plain; charset=utf-8'}, text='1'),
+        )
+        self.assertIs(home.aha_request('getswitchstate', '12345', result_type='bool'), True)
+        self.assertEqual(home.connector.sid, SID_1)
+
+    def test_refused_request_neither_renews_nor_logs_sid(self):
+        for result in (
+            [SimpleNamespace(status_code=400)],
+            [SimpleNamespace(status_code=500)],
+            [requests.exceptions.ConnectionError(f'url: ?sid={SID_1}')] * 2,
+            [SimpleNamespace(status_code=200, headers={'content-type': 'text/plain; charset=utf-8'}, text='inval')],
+        ):
+            with self.subTest(result=result), self.assertLogs(level='DEBUG') as logs:
+                home = self.create_home(*result)
+                self.assertIsNone(home.aha_request('getswitchstate', '12345'))
+                self.assertEqual(home.connector.session.get.call_count, len(result))
+                self.assertNotIn(SID_1, ''.join(logs.output))
 
 
 class TestPluginInit(unittest.TestCase):
