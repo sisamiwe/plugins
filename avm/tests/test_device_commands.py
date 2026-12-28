@@ -182,9 +182,9 @@ class TestDeviceStatistics(unittest.TestCase):
     def test_all_statistics_of_a_device(self):
         self.home.add_device_statistics_to_devices()
         socket = self.devices['socket']
-        self.assertEqual(socket.statistics_temp, [[8200, 24.5], [10000, 25.0]])
-        self.assertEqual(socket.statistics_voltage, [[9990, 228.615], [10000, 229.04]])
-        self.assertEqual(socket.statistics_power, [[9990, 10.67], [10000, 0.0]])
+        self.assertEqual(socket.statistics_temp, [[8200, 25.0], [10000, 24.5]])
+        self.assertEqual(socket.statistics_voltage, [[9990, 229.04], [10000, 228.615]])
+        self.assertEqual(socket.statistics_power, [[9990, 0.0], [10000, 10.67]])
         self.assertEqual(socket.statistics_energy, [[10000, 413]])
         self.assertFalse(hasattr(socket, 'statistics_hum'))
         self.assertEqual(self.devices['sensor'].statistics_temp, [[10000, 20.0]])

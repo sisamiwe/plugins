@@ -3355,6 +3355,7 @@ class FritzHome:
         Get device statistics of device by avm_data_type
 
         Each serie is a list of lists for smartvisu like [[timestamp1, value1], [timestamp2, value2], ...]
+        in ascending order of the timestamps
         """
 
         dom = self.get_device_statistics(ain)
@@ -3368,18 +3369,18 @@ class FritzHome:
             if stats is None or not stats.text:
                 continue
 
-            count = to_int(stats.attrib.get('count'))
             grid = to_int(stats.attrib.get('grid'))
             datatime = to_int(stats.attrib.get('datatime'))
             if self.device_statistics_min_grid == 0 or grid < self.device_statistics_min_grid:
                 self.device_statistics_min_grid = grid
 
-            # unknown values are represented by '-'
-            series[avm_data_type] = [
-                [datatime - (count - index) * grid, to_int(value) / scale]
-                for index, value in enumerate(stats.text.split(','), start=1)
+            # the first value is the newest one, unknown values are represented by '-'
+            serie = [
+                [datatime - index * grid, to_int(value) / scale]
+                for index, value in enumerate(stats.text.split(','))
                 if value.strip() != '-'
             ]
+            series[avm_data_type] = serie[::-1]
         return series
 
     def add_device_statistics_to_devices(self):
