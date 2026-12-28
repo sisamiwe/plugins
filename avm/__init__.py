@@ -22,6 +22,7 @@
 #
 #########################################################################
 
+import calendar
 import datetime
 import hashlib
 import logging
@@ -146,6 +147,20 @@ def is_same_phone_number(number_1: str, number_2: str) -> bool:
         and international.endswith(national[1:])
         and 2 <= len(international) - len(national[1:]) <= 4
     )
+
+
+def subtract_months(timestamp: int, months: int) -> int:
+    """
+    Get the timestamp of the same day and time in local time the given number of calendar months earlier
+
+    If the earlier month is shorter, its last day is used.
+    """
+    if not months:
+        return timestamp
+    date = datetime.datetime.fromtimestamp(timestamp)
+    year, month = divmod(date.year * 12 + date.month - 1 - months, 12)
+    day = min(date.day, calendar.monthrange(year, month + 1)[1])
+    return int(date.replace(year=year, month=month + 1, day=day).timestamp())
 
 
 def clamp(n, min_n, max_n):
@@ -2911,6 +2926,9 @@ class FritzHome:
         'statistics_energy_daily': ('energy', 1, 86400),  # raw value in 1Wh, daily values
     }
 
+    # Grid in seconds used by the box for monthly statistics, regardless of the length of the months
+    STATISTICS_MONTHLY_GRID = 2678400
+
     # Use of the AHA-HTTP Interface and state of the REST API, see FritzHomeRest
     aha_enabled = True
     rest_enabled = False
@@ -3375,8 +3393,9 @@ class FritzHome:
                 self.device_statistics_min_grid = grid
 
             # the first value is the newest one, unknown values are represented by '-'
+            monthly = grid == self.STATISTICS_MONTHLY_GRID
             serie = [
-                [datatime - index * grid, to_int(value) / scale]
+                [subtract_months(datatime, index) if monthly else datatime - index * grid, to_int(value) / scale]
                 for index, value in enumerate(stats.text.split(','))
                 if value.strip() != '-'
             ]

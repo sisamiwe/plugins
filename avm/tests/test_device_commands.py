@@ -1,5 +1,6 @@
 """Requests sent to the Fritz!Box via TR-064 and AHA-HTTP interface."""
 
+import datetime
 import logging
 import unittest
 from types import SimpleNamespace
@@ -192,6 +193,18 @@ class TestDeviceStatistics(unittest.TestCase):
         self.assertEqual(self.devices['sensor'].statistics_hum, [[10000, 55]])
         self.assertFalse(hasattr(self.devices['sensor'], 'statistics_energy_daily'))
         self.assertEqual(self.home.device_statistics_min_grid, 10)
+
+    def test_monthly_statistics_use_calendar_months(self):
+        def timestamp(*date):
+            return int(datetime.datetime(*date, 12, 30).timestamp())
+
+        newest = timestamp(2026, 3, 31)
+        self.responses['socket'] = f"""<devicestats><energy>
+            <stats count="5" grid="2678400" datatime="{newest}">5,4,3,-,1</stats></energy></devicestats>"""
+        self.assertEqual(
+            self.home.get_device_statistics_series('socket')['statistics_energy'],
+            [[timestamp(2025, 11, 30), 1], [timestamp(2026, 1, 31), 3], [timestamp(2026, 2, 28), 4], [newest, 5]],
+        )
 
     def test_one_request_for_devices_used_by_items(self):
         self.home.add_device_statistics_to_devices()
