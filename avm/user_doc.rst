@@ -65,8 +65,7 @@ unter :doc:`/plugins_doc/config/avm` beschrieben.
         username: smarthome
         password: geheim
         call_monitor: true          # Anrufe überwachen
-        avm_home_automation: true   # Smarthome Geräte über das AHA-HTTP-Interface
-        avm_open_api: true          # Smarthome Geräte über die Smart Home REST API
+        avm_smarthome: REST+AHA     # Zugriff auf Smarthome Geräte
 
 
 Mehrere Geräte (Plugin-Instanzen)
@@ -127,20 +126,36 @@ Wird nur ein Gerät eingebunden, ist keine Angabe der Instanz nötig. Items aus 
 :doc:`Plugins </konfiguration/plugins>` und :doc:`instance </referenz/items/standard_attribute/instance>`.
 
 
+Smarthome Geräte
+----------------
+
+Mit dem Plugin Parameter ``avm_smarthome`` wird festgelegt, über welche Schnittstelle das Plugin auf Smarthome Geräte zugreift:
+
+- ``none``: kein Zugriff auf Smarthome Geräte (Standard)
+- ``AHA``: nur AHA-HTTP-Interface
+- ``REST``: nur Smart Home REST API, ab FRITZ!OS 8.20
+- ``REST+AHA``: Smart Home REST API und ergänzend das AHA-HTTP-Interface
+
+Bestehende Items müssen für die REST API nicht geändert werden, da für beide Schnittstellen dieselben Werte von
+``avm_data_type`` verwendet werden. Bei einem ungültigen Wert, bspw. durch einen Tippfehler, wird ``none`` verwendet.
+
+Der Parameter ``avm_home_automation`` ist veraltet. ``avm_home_automation: true`` entspricht ``avm_smarthome: AHA`` und wird nur
+ausgewertet, wenn ``avm_smarthome`` nicht gesetzt ist.
+
+
 Smart Home REST API
 -------------------
 
-Ab FRITZ!OS 8.20 stellt die FRITZ!Box eine REST API für Smarthome Geräte bereit. Mit dem Plugin Parameter
-``avm_open_api: true`` liest und schreibt das Plugin die Werte der Smarthome Geräte darüber. Der Parameter
-``avm_home_automation`` wird dafür nicht benötigt. Bestehende Items müssen nicht geändert werden, da für beide
-Schnittstellen dieselben Werte von ``avm_data_type`` verwendet werden.
-
 - Welche Attribute die REST API unterstützt, ist unten bei den Attributen angegeben. Einige gibt es nur dort, bspw.
-  ``illuminance``, ``alert_type`` oder ``blind_action``. Nutzt ein Item ein Attribut, das es nur über AHA gibt,
-  oder liefert die REST API für ein Gerät keinen Wert, wird zusätzlich das AHA-HTTP-Interface abgefragt.
-- Ist die REST API nicht verfügbar (bspw. älteres FRITZ!OS), wird das AHA-HTTP-Interface genutzt. Items mit Attributen, die
-  es nur über die REST API gibt, behalten in dieser Zeit ihren Wert. Lehnt die FRITZ!Box die
-  Abfrage ab, erfolgt der nächste Versuch nach 10 Minuten.
+  ``illuminance``, ``alert_type`` oder ``blind_action``.
+- Mit ``REST+AHA`` wird zusätzlich das AHA-HTTP-Interface abgefragt, wenn ein Item ein Attribut nutzt, das es nur dort gibt,
+  oder die REST API für ein Gerät keinen Wert liefert. Ist die REST API nicht verfügbar (bspw. älteres FRITZ!OS), wird
+  stattdessen das AHA-HTTP-Interface genutzt. Items mit Attributen, die es nur über die REST API gibt, behalten in dieser Zeit
+  ihren Wert.
+- Mit ``REST`` werden Items mit Attributen, die es nur über AHA gibt, ignoriert und im Log gemeldet. Das betrifft auch einzelne
+  Items aus den structs, bspw. ``device_id`` in ``smarthome_general``. Ist die REST API nicht verfügbar, behalten alle Items
+  ihren Wert.
+- Lehnt die FRITZ!Box die Abfrage ab, erfolgt der nächste Versuch nach 10 Minuten.
 - Die REST API kennt Helligkeit und Höhe nur in Prozent. ``level`` (0-255) wird umgerechnet und kann daher nach dem Setzen
   geringfügig vom gesetzten Wert abweichen.
 - Vorlagen und Szenarien werden mit ``template_apply``, Routinen mit ``trigger_enabled`` gesteuert. Als ``avm_ain`` wird die
@@ -391,7 +406,7 @@ TR064-Interface
 Smarthome-Interface
 -------------------
 
-"API" gibt an, über welche Schnittstelle ein Attribut verfügbar ist: "AHA" (AHA-HTTP-Interface) oder "REST" (Smart Home REST API, Parameter "avm_open_api"). Bei beiden wird REST genutzt, wenn der Parameter aktiviert ist. Attribute nur mit "REST" benötigen den Parameter.
+"API" gibt an, über welche Schnittstelle ein Attribut verfügbar ist: "AHA" (AHA-HTTP-Interface) oder "REST" (Smart Home REST API). Mit dem Plugin Parameter "avm_smarthome" wird festgelegt, welche davon genutzt wird. Bei "REST+AHA" sind alle Attribute verfügbar; ist ein Attribut über beide verfügbar, wird REST genutzt.
 
 - device_id: Geräte-ID | Zugriff: ro | Item-Type: str | API: AHA
 

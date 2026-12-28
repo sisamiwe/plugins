@@ -83,20 +83,25 @@ parameters:
             de: (optional) Filter, auf welche eigenen Rufnummern (oder Teile davon) der Callmonitor reagieren soll. Ist der Filter leer, werden alle eigenen Rufnummern überwacht. Wird ein Filterstring
                 bspw. "12234" angegeben, werden nur die eigenen Anschlussnummern, die "12234" enthalten, vom CallMonitor verarbeitet.
             en: (optional) Filter, for which numbers (or part of the number) of own telephone connection the Callmonitor should react.
+    avm_smarthome:
+        type: str
+        default: none
+        valid_list_ci:
+            - none
+            - AHA
+            - REST
+            - REST+AHA
+        description:
+            de: (optional) Schnittstelle für den Zugriff auf Smarthome Geräte. "none" = kein Zugriff, "AHA" = nur AHA-HTTP-Interface, "REST" = nur Smart Home REST API (ab FRITZ!OS 8.20), "REST+AHA" = 
+                REST API und ergänzend das AHA-HTTP-Interface für Werte, die die REST API nicht liefert, oder falls sie nicht verfügbar ist
+            en: (optional) Interface for the access to smarthome devices. "none" = no access, "AHA" = just AHA-HTTP-Interface, "REST" = just Smart Home REST API (FRITZ!OS 8.20 or later), "REST+AHA" = 
+                REST API and in addition the AHA-HTTP-Interface for values not provided by the REST API or if it is not available
     avm_home_automation:
         type: bool
         default: false
         description:
-            de: (optional) Aktiviert oder deaktiviert den Zugriff auf AVM Smarthome Geräte mit dem AHA HTTP Interface.
-            en: (optional) Activates or deactivates access to AVM smarthome devices via AHA HTTP interface
-    avm_open_api:
-        type: bool
-        default: false
-        description:
-            de: (optional) Aktiviert oder deaktiviert den Zugriff auf AVM Smarthome Geräte mit der Smart Home REST API (ab FRITZ!OS 8.20). Werte, welche die REST API nicht liefert, werden weiterhin 
-                mit dem AHA HTTP Interface gelesen.
-            en: (optional) Activates or deactivates access to AVM smarthome devices via Smart Home REST API (FRITZ!OS 8.20 or later). Values not provided by the REST API are still read via AHA HTTP 
-                interface.
+            de: (veraltet, bitte "avm_smarthome" verwenden) "true" entspricht "avm_smarthome=AHA" und wird nur ausgewertet, wenn "avm_smarthome" nicht gesetzt ist
+            en: (deprecated, please use "avm_smarthome") "true" is the same as "avm_smarthome=AHA" and is just used, if "avm_smarthome" is not set
     log_entry_count:
         type: int
         default: 200

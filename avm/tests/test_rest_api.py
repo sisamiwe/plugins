@@ -8,8 +8,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 import requests
+import ruamel.yaml
 
 from plugins.avm import AVM, FritzBoxConnector, FritzHome, FritzHomeRest
+from plugins.avm import item_attributes_master as master
 from plugins.avm.item_attributes import (
     SMARTHOME_ATTRIBUTES,
     SMARTHOME_REST_ATTRIBUTES,
@@ -621,54 +623,114 @@ class TestCommands(RestTestCase):
 
 
 class TestActivation(unittest.TestCase):
-    def test_interface_depends_on_parameters(self):
-        for home_automation, open_api, expected in (
-            (False, False, type(None)),
-            (True, False, FritzHome),
-            (False, True, FritzHomeRest),
-            (True, True, FritzHomeRest),
+    def create_home(self, **parameters):
+        with (
+            mock.patch('plugins.avm.SmartPlugin.__init__'),
+            mock.patch.multiple(
+                AVM,
+                create=True,
+                logger=logging.getLogger(__name__),
+                get_fullname=mock.Mock(return_value='avm'),
+                get_parameter_value=lambda _, name: ({'verify': True} | parameters).get(name),
+                init_webinterface=mock.Mock(),
+            ),
+            mock.patch('plugins.avm.FritzDevice'),
+            mock.patch('plugins.avm.FritzBoxConnector'),
         ):
-            with self.subTest(avm_home_automation=home_automation, avm_open_api=open_api):
-                parameters = {'avm_home_automation': home_automation, 'avm_open_api': open_api, 'verify': True}
-                with (
-                    mock.patch('plugins.avm.SmartPlugin.__init__'),
-                    mock.patch.multiple(
-                        AVM,
-                        create=True,
-                        logger=logging.getLogger(__name__),
-                        get_fullname=mock.Mock(return_value='avm'),
-                        get_parameter_value=lambda _, name, parameters=parameters: parameters.get(name),
-                        init_webinterface=mock.Mock(),
-                    ),
-                    mock.patch('plugins.avm.FritzDevice'),
-                    mock.patch('plugins.avm.FritzBoxConnector'),
-                ):
-                    self.assertIs(type(AVM(None).fritz_home), expected)
+            return AVM(None).fritz_home
+
+    def test_interface_depends_on_parameter(self):
+        for value, expected, aha_enabled in (
+            ('none', type(None), None),
+            ('aha', FritzHome, True),
+            ('AHA', FritzHome, True),
+            ('rest', FritzHomeRest, False),
+            ('rest+aha', FritzHomeRest, True),
+        ):
+            with self.subTest(avm_smarthome=value):
+                home = self.create_home(avm_smarthome=value)
+                self.assertIs(type(home), expected)
+                self.assertEqual(getattr(home, 'aha_enabled', None), aha_enabled)
+
+    def test_deprecated_parameter(self):
+        with self.assertLogs(__name__, 'WARNING') as logs:
+            self.assertIs(type(self.create_home(avm_smarthome='none', avm_home_automation=True)), FritzHome)
+        self.assertIn("'avm_home_automation' is deprecated", logs.output[0])
+
+        with self.assertNoLogs(__name__, 'WARNING'):
+            home = self.create_home(avm_smarthome='rest', avm_home_automation=True)
+            self.assertFalse(home.aha_enabled)
+            self.assertIsNone(self.create_home(avm_smarthome='none', avm_home_automation=False))
+
+    def test_values_in_plugin_yaml(self):
+        with open(master.FILENAME_PLUGIN, encoding='utf-8') as file:
+            parameters = ruamel.yaml.YAML(typ='safe').load(file)['parameters']
+        # the first one is used by SmartHomeNG for invalid values
+        self.assertEqual(parameters['avm_smarthome']['valid_list_ci'], ['none', 'AHA', 'REST', 'REST+AHA'])
+        self.assertEqual(parameters['avm_smarthome']['default'], 'none')
+
+
+class TestRestExclusive(RestTestCase):
+    """The AHA-HTTP Interface must not be used, if just the REST API is enabled"""
+
+    def setUp(self):
+        super().setUp()
+        self.home = FritzHomeRest(self.home.connector, 0, self.home._plugin_instance, aha_enabled=False)
+        self.home._request = mock.Mock(side_effect=AssertionError('AHA-HTTP Interface requested'))
+
+    def test_values(self):
+        power, unknown = Item('power', SOCKET), Item('power', 'unknown ain')
+        self.items = [power, unknown]
+        self.home.cyclic_item_update()
+        self.assertEqual(self.home.get_device_by_ain(SOCKET).power, 27.36)
+        self.assertEqual(self.home.get_item_source(power), 'REST')
+        self.assertEqual(self.home.get_item_source(unknown), 'REST')
+
+    def test_commands(self):
+        self.home.update_devices()
+        self.assertTrue(self.home.set_state(LAMP, True))
+        with self.assertLogs(self.home.logger, 'WARNING') as logs:
+            self.assertIsNone(self.home.set_switch_state_on('unknown'))
+        self.assertIn("'setswitchon' for 'unknown' is not possible", logs.output[0])
+
+    def test_no_fallback_if_not_available(self):
+        self.home.connector.session.request.side_effect = requests.exceptions.ConnectionError
+        with self.assertLogs(self.home.logger, 'WARNING') as logs:
+            self.assertFalse(self.home.update_devices())
+        self.assertIn('No data available', logs.output[0])
+        self.assertFalse(self.home.rest_active)
 
 
 class TestParseItem(unittest.TestCase):
-    def test_attributes_of_rest_api_only_need_the_parameter(self):
-        for rest_enabled in (True, False):
-            plugin = object.__new__(AVM)
-            plugin.logger = logging.getLogger(__name__)
-            plugin._cycle = 60
-            plugin.monitoring_service = None
-            plugin.fritz_home = SimpleNamespace(rest_enabled=rest_enabled)
-            plugin.add_item = mock.Mock()
-            plugin.has_iattr = lambda conf, attribute: attribute in conf
-            plugin.get_iattr_value = lambda conf, attribute: conf.get(attribute)
-            for avm_data_type in SMARTHOME_REST_ONLY_ATTRIBUTES:
-                plugin.add_item.reset_mock()
-                item = SimpleNamespace(
-                    conf={'avm_data_type': avm_data_type, 'avm_ain': SOCKET},
-                    property=SimpleNamespace(path='test.item'),
-                    _is_top_of_item_tree=lambda: True,
-                )
-                with self.subTest(rest_enabled=rest_enabled, avm_data_type=avm_data_type):
-                    result = plugin.parse_item(item)
-                    self.assertEqual(plugin.add_item.called, rest_enabled)
+    def parse(self, avm_data_type, rest_enabled, aha_enabled):
+        """Return, if the item is used by the plugin, and the result of parse_item"""
+        plugin = object.__new__(AVM)
+        plugin.logger = logging.getLogger(__name__)
+        plugin._cycle = 60
+        plugin.monitoring_service = None
+        plugin.fritz_home = SimpleNamespace(rest_enabled=rest_enabled, aha_enabled=aha_enabled)
+        plugin.add_item = mock.Mock()
+        plugin.has_iattr = lambda conf, attribute: attribute in conf
+        plugin.get_iattr_value = lambda conf, attribute: conf.get(attribute)
+        item = SimpleNamespace(
+            conf={'avm_data_type': avm_data_type, 'avm_ain': SOCKET},
+            property=SimpleNamespace(path='test.item'),
+            _is_top_of_item_tree=lambda: True,
+        )
+        result = plugin.parse_item(item)
+        return plugin.add_item.called, result
+
+    def test_items_depend_on_the_interfaces(self):
+        for rest_enabled, aha_enabled in ((False, True), (True, False), (True, True)):
+            for avm_data_type in SMARTHOME_ATTRIBUTES:
+                aha = avm_data_type not in SMARTHOME_REST_ONLY_ATTRIBUTES
+                rest = avm_data_type in SMARTHOME_REST_ATTRIBUTES
+                expected = (aha and aha_enabled) or (rest and rest_enabled)
+                with self.subTest(rest_enabled=rest_enabled, aha_enabled=aha_enabled, avm_data_type=avm_data_type):
+                    used, result = self.parse(avm_data_type, rest_enabled, aha_enabled)
+                    self.assertEqual(used, expected)
                     writeable = avm_data_type in SMARTHOME_RW_ATTRIBUTES + SMARTHOME_WO_ATTRIBUTES
-                    self.assertEqual(result is not None, rest_enabled and writeable)
+                    self.assertEqual(result is not None, expected and writeable)
 
 
 class TestAhaCommands(unittest.TestCase):

@@ -2064,7 +2064,7 @@ def update_user_doc():
 
         if attribute == 'smarthome':
             attribute_list.append(
-                '"API" gibt an, über welche Schnittstelle ein Attribut verfügbar ist: "AHA" (AHA-HTTP-Interface) oder "REST" (Smart Home REST API, Parameter "avm_open_api"). Bei beiden wird REST genutzt, wenn der Parameter aktiviert ist. Attribute nur mit "REST" benötigen den Parameter.\n'
+                '"API" gibt an, über welche Schnittstelle ein Attribut verfügbar ist: "AHA" (AHA-HTTP-Interface) oder "REST" (Smart Home REST API). Mit dem Plugin Parameter "avm_smarthome" wird festgelegt, welche davon genutzt wird. Bei "REST+AHA" sind alle Attribute verfügbar; ist ein Attribut über beide verfügbar, wird REST genutzt.\n'
             )
             attribute_list.append('\n')
 

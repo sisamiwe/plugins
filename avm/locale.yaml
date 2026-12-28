@@ -42,6 +42,7 @@ plugin_translations:
     'REST-API': {'de': '=', 'en': 'REST API', 'fr': ''}
     'aktiv': {'de': '=', 'en': 'active', 'fr': ''}
     'nicht aktiviert': {'de': '=', 'en': 'not activated', 'fr': ''}
+    'nicht verfügbar': {'de': '=', 'en': 'not available', 'fr': ''}
     'nicht verfügbar, AHA wird genutzt': {'de': '=', 'en': 'not available, AHA is used', 'fr': ''}
     'noch nicht abgefragt': {'de': '=', 'en': 'not requested yet', 'fr': ''}
     'Szenario': {'de': '=', 'en': 'Scenario', 'fr': ''}

@@ -174,8 +174,7 @@ class AVM(SmartPlugin):
         _log_entry_count = self.get_parameter_value('log_entry_count')
         _use_tr064_backlist = self.get_parameter_value('tr064_item_blacklist')
         self._call_monitor = self.get_parameter_value('call_monitor')
-        self._aha_http_interface = self.get_parameter_value('avm_home_automation')
-        self._rest_interface = self.get_parameter_value('avm_open_api')
+        smarthome_interfaces = self._get_smarthome_interfaces()
         self._cycle = self.get_parameter_value('cycle')
         self.alive = False
         self._read_after_write_timers = {}
@@ -210,7 +209,7 @@ class AVM(SmartPlugin):
         # init FritzBoxConnector and the interfaces using its session
         self.connector = None
         self.fritz_home = None
-        if self._aha_http_interface or self._rest_interface:
+        if smarthome_interfaces:
             connector = FritzBoxConnector(_host, ssl, _verify, _username, _passwort, self.logger)
             try:
                 connector.login()
@@ -221,8 +220,11 @@ class AVM(SmartPlugin):
                 connector.close()
             else:
                 self.connector = connector
-                fritz_home_class = FritzHomeRest if self._rest_interface else FritzHome
-                self.fritz_home = fritz_home_class(connector, _log_entry_count, self)
+                if 'rest' in smarthome_interfaces:
+                    aha_enabled = 'aha' in smarthome_interfaces
+                    self.fritz_home = FritzHomeRest(connector, _log_entry_count, self, aha_enabled)
+                else:
+                    self.fritz_home = FritzHome(connector, _log_entry_count, self)
                 self.logger.info('Connection to FritzDevice for smarthome devices established.')
 
         # init Call Monitor
@@ -243,6 +245,18 @@ class AVM(SmartPlugin):
 
         # init WebIF
         self.init_webinterface(WebInterface)
+
+    def _get_smarthome_interfaces(self) -> list:
+        """Return the interfaces to be used for smarthome devices: 'aha', 'rest', both or none of them"""
+        smarthome = (self.get_parameter_value('avm_smarthome') or 'none').lower()
+        if smarthome != 'none':
+            return smarthome.split('+')
+        if self.get_parameter_value('avm_home_automation'):
+            self.logger.warning(
+                "Plugin parameter 'avm_home_automation' is deprecated. Please use 'avm_smarthome: AHA' instead."
+            )
+            return ['aha']
+        return []
 
     def run(self):
         """
@@ -615,13 +629,19 @@ class AVM(SmartPlugin):
             elif avm_data_type in SMARTHOME_ATTRIBUTES:
                 if self.fritz_home is None:
                     self.logger.warning(
-                        f'Items with avm attribute {avm_data_type!r} found, which needs the AHA-HTTP-Interface or the REST API. This is not available/enabled for that plugin; Item will be ignored.'
+                        f"Items with avm attribute {avm_data_type!r} found, which needs the plugin parameter 'avm_smarthome'. This is not set or the device is not available; Item will be ignored."
                     )
                     return
 
                 if avm_data_type in SMARTHOME_REST_ONLY_ATTRIBUTES and not self.fritz_home.rest_enabled:
                     self.logger.warning(
-                        f"Item {item.property.path} uses {avm_data_type!r}, which needs the REST API. Please activate it with plugin parameter 'avm_open_api'; Item will be ignored."
+                        f"Item {item.property.path} uses {avm_data_type!r}, which needs the REST API. Please set plugin parameter 'avm_smarthome' to 'REST' or 'REST+AHA'; Item will be ignored."
+                    )
+                    return
+
+                if avm_data_type not in SMARTHOME_REST_ATTRIBUTES and not self.fritz_home.aha_enabled:
+                    self.logger.warning(
+                        f"Item {item.property.path} uses {avm_data_type!r}, which is not part of the REST API. Please set plugin parameter 'avm_smarthome' to 'REST+AHA' to use it; Item will be ignored."
                     )
                     return
 
@@ -2746,7 +2766,8 @@ class FritzHome:
         'statistics_energy': ('energy', 1),  # raw value in 1Wh
     }
 
-    # State of the REST API, see FritzHomeRest
+    # Use of the AHA-HTTP Interface and state of the REST API, see FritzHomeRest
+    aha_enabled = True
     rest_enabled = False
     rest_active = False
     rest_error = None
@@ -2788,7 +2809,7 @@ class FritzHome:
 
         # first update aha device data
         if not self.update_devices():
-            self.logger.warning('Update of AHA-Devices not successful. No update of item values possible.')
+            self.logger.warning('Update of smarthome devices not successful. No update of item values possible.')
             return
 
         update_time = int(time.time())
@@ -4753,9 +4774,9 @@ class FritzHomeRest(FritzHome):
     """
     Fritzhome object to communicate with the device via the Smart Home REST API (FRITZ!OS 8.20 or later).
 
-    The values are written to the same device objects, which are used by the AHA-HTTP Interface. The AHA-HTTP Interface is
-    requested in addition, if an item needs a value not delivered by the REST API, and replaces the REST API, if that is not
-    available.
+    The values are written to the same device objects, which are used by the AHA-HTTP Interface. If enabled, the AHA-HTTP
+    Interface is requested in addition, if an item needs a value not delivered by the REST API, and replaces the REST API, if
+    that is not available.
 
     Definition: https://fritz.support/resources/SmarthomeRestApiFRITZOS85.yaml
     """
@@ -4788,8 +4809,9 @@ class FritzHomeRest(FritzHome):
 
     rest_enabled = True
 
-    def __init__(self, connector: 'FritzBoxConnector', log_entry_count: int, plugin_instance):
+    def __init__(self, connector: 'FritzBoxConnector', log_entry_count: int, plugin_instance, aha_enabled: bool = True):
         super().__init__(connector, log_entry_count, plugin_instance)
+        self.aha_enabled = aha_enabled
         self._units: Dict[str, dict] = {}  # units of the last overview by ain
         self._rest_values: Dict[str, dict] = {}  # values of the last overview by ain and avm_data_type
         self._ains_requested_by_aha: set = set()
@@ -4801,7 +4823,7 @@ class FritzHomeRest(FritzHome):
         """Return the interface, which delivers the value of the item"""
         item_config = self._plugin_instance.get_item_config(item)
         avm_data_type = self._get_value_name(item_config['avm_data_type'])
-        if avm_data_type in SMARTHOME_REST_ONLY_ATTRIBUTES:
+        if avm_data_type in SMARTHOME_REST_ONLY_ATTRIBUTES or not self.aha_enabled:
             return 'REST'
         return 'REST' if avm_data_type in self._rest_values.get(item_config['index'], {}) else 'AHA'
 
@@ -4826,6 +4848,15 @@ class FritzHomeRest(FritzHome):
         return avm_data_type[len('set_') :] if avm_data_type.startswith('set_') else avm_data_type
 
     # request-related methods
+
+    def aha_request(self, cmd: str, ain: Union[str, None] = None, *args, **kwargs):
+        """Send an AHA request, if the AHA-HTTP Interface is enabled"""
+        if not self.aha_enabled:
+            self.logger.warning(
+                f"Command {cmd!r} for '{ain}' is not possible with the REST API and the AHA-HTTP-Interface is not enabled."
+            )
+            return None
+        return super().aha_request(cmd, ain, *args, **kwargs)
 
     def _rest_request(self, method: str, route: str, body: Union[dict, None] = None):
         """
@@ -4913,7 +4944,8 @@ class FritzHomeRest(FritzHome):
     def _set_rest_error(self, error: str):
         """Remember that the REST API is not available; the same error is logged as warning just once"""
         log = self.logger.debug if error == self.rest_error else self.logger.warning
-        log(f'{error}. AHA-HTTP-Interface is used instead of the REST API.')
+        consequence = 'AHA-HTTP-Interface is used instead of the REST API' if self.aha_enabled else 'No data available'
+        log(f'{error}. {consequence}.')
         self.rest_active = False
         self.rest_error = error
         self._units = {}
@@ -4929,7 +4961,7 @@ class FritzHomeRest(FritzHome):
         """
         overview = self._get_overview()
         if overview is None:
-            return super().update_devices()
+            return super().update_devices() if self.aha_enabled else False
 
         devices = {device['UID']: device for device in overview.get('devices') or [] if device.get('UID')}
         units = {}
@@ -4976,6 +5008,9 @@ class FritzHomeRest(FritzHome):
         This is the case for new devices to get all of their properties and for items with a value not contained in the
         response of the REST API.
         """
+        if not self.aha_enabled:
+            return False
+
         if not self._ains_requested_by_aha.issuperset(values):
             return True
 
