@@ -5729,9 +5729,10 @@ class Callmonitor:
             if avm_data_type == 'call_event':
                 item(event.lower(), self._plugin_instance.get_fullname())
             if avm_data_type == 'call_direction':
+                # the direction does not change with CONNECT and DISCONNECT
                 if event == 'RING':
                     item('incoming', self._plugin_instance.get_fullname())
-                else:
+                elif event == 'CALL':
                     item('outgoing', self._plugin_instance.get_fullname())
 
         # handle incoming call
