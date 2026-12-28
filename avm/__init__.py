@@ -3311,9 +3311,10 @@ class FritzHome:
         """
         temp = int(16 + ((float(temperature) - 8) * 2))
 
-        if temp < min(range(16, 56)):
+        # 253 is the value for off, which is read as 126.5
+        if temp < 16:
             temp = 253
-        elif (temp > max(range(16, 56))) and (temp != 253):
+        elif temp > 56 and temp != 253:
             temp = 254
 
         self.aha_request('sethkrtsoll', ain=ain, param={'param': temp})
