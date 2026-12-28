@@ -40,6 +40,21 @@ class TestUnavailableValues(unittest.TestCase):
                 self.device._poll_data.return_value = data
                 self.assertIs(self.device.is_host_active('00:00:00:00:00:01'), expected)
 
+    def test_error_code_is_not_used_as_url(self):
+        self.device._poll_data.return_value = 713
+        self.device._request = mock.Mock()
+        self.assertEqual(self.device.get_contact_name_by_phone_number('1234'), '1234')
+        self.assertEqual(self.device.get_phone_numbers_by_name('name'), {})
+        self.assertEqual(self.device.get_calllist(), [])
+        for function in (
+            self.device.get_wlan_devices,
+            self.device.get_tam_list,
+            self.device.get_hosts_dict,
+            self.device.get_mesh_topology,
+        ):
+            self.assertIsNone(function())
+        self.device._request.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

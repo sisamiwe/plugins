@@ -113,13 +113,6 @@ def NoKeyOrAttributeError(func):
     return wrapper
 
 
-def to_str(arg) -> str:
-    if arg is not None:
-        return str(arg)
-    else:
-        return ''
-
-
 def to_int(arg) -> int:
     try:
         return int(arg)
@@ -1854,6 +1847,11 @@ class FritzDevice:
         """
         self._data_cache.clear()
 
+    def _get_list_url(self, avm_data_type: str, index: Union[int, None] = None) -> str:
+        """Read the url of a list; Return an empty string, if it is not available"""
+        url = self._poll_fritz_device(avm_data_type, index, enforce_read=True)
+        return url if isinstance(url, str) else ''
+
     def _request(self, url: str, timeout: int, verify: bool):
         """
         Do get request and return response
@@ -1980,7 +1978,7 @@ class FritzDevice:
             phone_number = phone_number.strip('#')
 
         # phonebook_url = self.client.InternetGatewayDevice.X_AVM_DE_OnTel.GetPhonebook(NewPhonebookID=phonebook_id)['NewPhonebookURL']
-        phonebook_url = to_str(self._poll_fritz_device('phonebook_url', phonebook_id, enforce_read=True))
+        phonebook_url = self._get_list_url('phonebook_url', phonebook_id)
         if not phonebook_url:
             return phone_number
 
@@ -2003,7 +2001,7 @@ class FritzDevice:
         result_numbers = {}
 
         # phonebook_url = self.client.InternetGatewayDevice.X_AVM_DE_OnTel.GetPhonebook(NewPhonebookID=phonebook_id)['NewPhonebookURL']
-        phonebook_url = to_str(self._poll_fritz_device('phonebook_url', phonebook_id, enforce_read=True))
+        phonebook_url = self._get_list_url('phonebook_url', phonebook_id)
         if not phonebook_url:
             return {}
 
@@ -2034,7 +2032,7 @@ class FritzDevice:
 
     def get_calllist(self, filter_incoming: str = '') -> list:
         """request calllist from AVM Device"""
-        calllist_url = to_str(self._poll_fritz_device('calllist_url', enforce_read=True))
+        calllist_url = self._get_list_url('calllist_url')
 
         if not calllist_url:
             return []
@@ -2175,7 +2173,7 @@ class FritzDevice:
     def get_wlan_devices(self, wlan_index: int = 0):
         """Get all WLAN Devices connected to AVM-Device"""
         # wlandevice_url = self.client.LANDevice.WLANConfiguration[wlan_index].X_AVM_DE_GetWLANDeviceListPath()['NewX_AVM_DE_WLANDeviceListPath']
-        wlandevice_url = self._poll_fritz_device('wlandevice_url', wlan_index, enforce_read=True)
+        wlandevice_url = self._get_list_url('wlandevice_url', wlan_index)
 
         if not wlandevice_url:
             return
@@ -2242,7 +2240,7 @@ class FritzDevice:
         uses: https://avm.de/fileadmin/user_upload/Global/Service/Schnittstellen/x_tam.pdf
         """
         # tamlist_url = self.client.InternetGatewayDevice.X_AVM_DE_TAM.GetMessageList(NewIndex=tam_index)['NewURL']
-        tamlist_url = to_str(self._poll_fritz_device('tamlist_url', tam_index, enforce_read=True))
+        tamlist_url = self._get_list_url('tamlist_url', tam_index)
 
         if tamlist_url:
             return request_response_to_xml(self._request(tamlist_url, self._timeout, self.verify))
@@ -2394,7 +2392,7 @@ class FritzDevice:
         """
 
         # hosts_url = self.client.LANDevice.Hosts.X_AVM_DE_GetHostListPath()['NewX_AVM_DE_HostListPath']
-        hosts_url = self._poll_fritz_device('hosts_url', enforce_read=True)
+        hosts_url = self._get_list_url('hosts_url')
 
         if not hosts_url:
             return
@@ -2543,7 +2541,7 @@ class FritzDevice:
     def get_mesh_topology(self) -> Union[dict, None]:
         """Get mesh topology information as dict"""
         # mesh_url = self.client.LANDevice.Hosts.X_AVM_DE_GetMeshListPath()['NewX_AVM_DE_MeshListPath']
-        mesh_url = self._poll_fritz_device('mesh_url', enforce_read=True)
+        mesh_url = self._get_list_url('mesh_url')
 
         if not mesh_url:
             return
