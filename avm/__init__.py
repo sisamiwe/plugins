@@ -5211,13 +5211,13 @@ class FritzHomeRest(FritzHome):
 
     def set_target_temperature(self, ain: str, temperature: float):
         """
-        Set the thermostate target temperature in steps of 0.5 °C; lower values switch it off, higher values switch it on
+        Set the thermostate target temperature in steps of 0.5 °C; lower values and 126.5 switch it off, higher values switch it on
         """
         if not self._has_rest_interface(ain, 'thermostatInterface'):
             return super().set_target_temperature(ain, temperature)
 
         celsius = int(float(temperature) * 2) / 2
-        if celsius < self.HKR_TEMP_RANGE['min']:
+        if celsius < self.HKR_TEMP_RANGE['min'] or celsius == self.TEMPERATURE_MODES['off']:
             set_point = {'mode': 'off'}
         elif celsius > self.HKR_TEMP_RANGE['max']:
             set_point = {'mode': 'on'}

@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from plugins.avm import FritzHome
+from plugins.avm import FritzHome, FritzHomeRest
 from plugins.avm.tests.test_plugin_lifecycle import create_plugin
 
 
@@ -35,6 +35,18 @@ class TestThermostat(unittest.TestCase):
         for temperature, param in ((126.5, 253), (127, 254)):
             home.set_target_temperature('1', temperature)
             self.assertEqual(home.aha_request.call_args.kwargs['param'], {'param': param})
+
+    def test_values_read_for_off_and_on_can_be_written_by_rest(self):
+        home = create_home(FritzHomeRest)
+        home._units = {'1': {'interfaces': {'thermostatInterface': {}}}}
+        home._put_unit = mock.Mock()
+        for temperature, set_point in (
+            (126.5, {'mode': 'off'}),
+            (127, {'mode': 'on'}),
+            (28, {'mode': 'temperature', 'celsius': 28}),
+        ):
+            home.set_target_temperature('1', temperature)
+            home._put_unit.assert_called_with('1', {'thermostatInterface': {'setPointTemperature': set_point}})
 
 
 if __name__ == '__main__':
