@@ -5517,6 +5517,9 @@ class Callmonitor:
     CONNECT_TIMEOUT = 10
     RECONNECT_DELAY = 10
 
+    # direction of the calls by type in the call list
+    CALL_TYPES = {'1': 'incoming', '2': 'incoming', '3': 'outgoing', '4': 'outgoing'}
+
     def __init__(self, host, port, callback, call_monitor_incoming_filter, plugin_instance):
         """
         Init the Callmonitor class
@@ -5644,126 +5647,50 @@ class Callmonitor:
             return True
         return False
 
+    def _set_items(self, values: dict):
+        """
+        Set the items in the order of the given values
+
+        :param values: values by avm_data_type; a function is called only, if there is an item for it
+        """
+        for avm_data_type, value in values.items():
+            for item in self._get_items(avm_data_type):
+                item(value() if callable(value) else value, self._plugin_instance.get_fullname())
+
+    def _get_items(self, avm_data_type: str) -> list:
+        return self._plugin_instance.get_item_list(filter_key='avm_data_type', filter_value=avm_data_type)
+
     def set_callmonitor_item_values_initially(self):
         """
         Set callmonitor related item values after startup
         """
-        _calllist = self._plugin_instance.get_calllist()
+        self._set_items({'call_event': 'disconnect'})
+        for direction in ('incoming', 'outgoing'):
+            self._set_items({f'is_call_{direction}': False, f'call_event_{direction}': 'disconnect'})
 
-        if not _calllist:
-            return
+        # the list starts with the latest call
+        calls = [call for call in self._plugin_instance.get_calllist() or [] if call['Type'] in self.CALL_TYPES]
+        if calls:
+            self._set_items({'call_direction': self.CALL_TYPES[calls[0]['Type']]})
 
-        for item in self.item_list():
-            # get item config
-            item_config = self._plugin_instance.get_item_config(item)
-            avm_data_type = item_config['avm_data_type']
+        for direction, partner in (('incoming', 'Caller'), ('outgoing', 'Called')):
+            call = next((call for call in calls if self.CALL_TYPES[call['Type']] == direction), None)
+            if call is None:
+                continue
 
-            if avm_data_type == 'last_caller_incoming':
-                for element in _calllist:
-                    if element['Type'] in ['1', '2']:
-                        if 'Name' in element:
-                            item(element['Name'], self._plugin_instance.get_fullname())
-                        else:
-                            item(element['Caller'], self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'last_number_incoming':
-                for element in _calllist:
-                    if element['Type'] in ['1', '2']:
-                        if 'Caller' in element:
-                            item(element['Caller'], self._plugin_instance.get_fullname())
-                        else:
-                            item('', self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'last_called_number_incoming':
-                for element in _calllist:
-                    if element['Type'] in ['1', '2']:
-                        item(element['CalledNumber'], self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'last_call_date_incoming':
-                for element in _calllist:
-                    if element['Type'] in ['1', '2']:
-                        date = str(element['Date'])
-                        date_str = f'{date[8:10]}.{date[5:7]}.{date[2:4]} {date[11:19]}'
-                        item(date_str, self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'call_event_incoming':
-                item('disconnect', self._plugin_instance.get_fullname())
-
-            elif avm_data_type == 'is_call_incoming':
-                item(False, self._plugin_instance.get_fullname())
-
-            elif avm_data_type == 'last_caller_outgoing':
-                for element in _calllist:
-                    if element['Type'] in ['3', '4']:
-                        if 'Name' in element:
-                            item(element['Name'], self._plugin_instance.get_fullname())
-                        else:
-                            item(element['Called'], self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'last_number_outgoing':
-                for element in _calllist:
-                    if element['Type'] in ['3', '4']:
-                        if 'Caller' in element:
-                            item(
-                                ''.join(filter(lambda x: x.isdigit(), element['Caller'])),
-                                self._plugin_instance.get_fullname(),
-                            )
-                        else:
-                            item('', self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'last_called_number_outgoing':
-                for element in _calllist:
-                    if element['Type'] in ['3', '4']:
-                        item(element['Called'], self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'last_call_date_outgoing':
-                for element in _calllist:
-                    if element['Type'] in ['3', '4']:
-                        date = str(element['Date'])
-                        date_str = f'{date[8:10]}.{date[5:7]}.{date[2:4]} {date[11:19]}'
-                        item(date_str, self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'call_event_outgoing':
-                item('disconnect', self._plugin_instance.get_fullname())
-
-            elif avm_data_type == 'is_call_outgoing':
-                item(False, self._plugin_instance.get_fullname())
-
-            elif avm_data_type == 'call_event':
-                item('disconnect', self._plugin_instance.get_fullname())
-
-            elif avm_data_type == 'call_direction':
-                for element in _calllist:
-                    if element['Type'] in ['1', '2']:
-                        item('incoming', self._plugin_instance.get_fullname())
-                        break
-                    if element['Type'] in ['3', '4']:
-                        item('outgoing', self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'call_duration_incoming':
-                for element in _calllist:
-                    if element['Type'] in ['1', '2']:
-                        duration = element['Duration']
-                        duration = int(duration[0:1]) * 3600 + int(duration[2:4]) * 60
-                        item(duration, self._plugin_instance.get_fullname())
-                        break
-
-            elif avm_data_type == 'call_duration_outgoing':
-                for element in _calllist:
-                    if element['Type'] in ['3', '4']:
-                        duration = element['Duration']
-                        duration = int(duration[0:1]) * 3600 + int(duration[2:4]) * 60
-                        item(duration, self._plugin_instance.get_fullname())
-                        break
+            number = call.get('Caller') or ''
+            if direction == 'outgoing':  # own number with prefix, e.g. 'SIP: 1234'
+                number = ''.join(filter(str.isdigit, number))
+            hours, minutes = call['Duration'].split(':')
+            self._set_items(
+                {
+                    f'last_caller_{direction}': call.get('Name') or call[partner] or 'Unbekannt',
+                    f'last_number_{direction}': number,
+                    f'last_called_number_{direction}': call['CalledNumber' if direction == 'incoming' else 'Called'],
+                    f'last_call_date_{direction}': f'{call["Date"]:%d.%m.%y %H:%M:%S}',
+                    f'call_duration_{direction}': int(hours) * 3600 + int(minutes) * 60,
+                }
+            )
 
     def item_list(self):
         """Returns duration item list of all monitor items"""

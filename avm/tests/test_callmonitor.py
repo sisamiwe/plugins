@@ -1,5 +1,6 @@
 """Connection and events of the call monitor."""
 
+import datetime
 import socket
 import threading
 import time
@@ -11,6 +12,15 @@ from plugins.avm.tests.test_plugin_lifecycle import Item, create_plugin
 
 INCOMING_CALL = ('RING;0;0891234567;1234;SIP0;', 'CONNECT;0;10;0891234567;', 'DISCONNECT;0;5;')
 OUTGOING_CALL = ('CALL;1;10;1234;0891234567;SIP0;', 'CONNECT;1;10;0891234567;', 'DISCONNECT;1;5;')
+START_VALUES = (
+    'is_call',
+    'call_event',
+    'last_caller',
+    'last_number',
+    'last_called_number',
+    'last_call_date',
+    'call_duration',
+)
 
 
 class TestEvents(unittest.TestCase):
@@ -59,6 +69,52 @@ class TestEvents(unittest.TestCase):
                 monitor = self.create_monitor(callback, **{caller: direction, state: direction})
                 monitor._parse_line(f'28.12.26 10:00:00;{event}')
                 self.assertEqual(self.get_values(caller), ['0891234567'])
+
+    def get_start_values(self, *calls):
+        """Set the values at start for the given calls of the call list, latest first"""
+        names = [f'{name}_{direction}' for name in START_VALUES for direction in ('incoming', 'outgoing')]
+        monitor = self.create_monitor(**dict.fromkeys((*names, 'call_event', 'call_direction'), 'any'))
+        monitor._plugin_instance.get_calllist = lambda: [
+            {'Date': datetime.datetime(2026, 12, 28, 10, 5), 'Duration': '0:03', 'Name': None, **call} for call in calls
+        ]
+        monitor.set_callmonitor_item_values_initially()
+        return {name: self.get_values(name)[0] for name in self.items if self.items[name].writes}
+
+    def test_start_values_of_latest_calls(self):
+        values = self.get_start_values(
+            {'Type': '10', 'Caller': '5', 'CalledNumber': '6'},
+            {'Type': '3', 'Caller': 'SIP: 1234', 'Called': '0891', 'Name': 'Anna', 'Duration': '1:12'},
+            {'Type': '1', 'Caller': '0892', 'CalledNumber': '1235'},
+            {'Type': '2', 'Caller': '0893', 'CalledNumber': '1236', 'Name': 'Bob'},
+        )
+        expected = {
+            'is_call': (False, False),
+            'call_event': ('disconnect', 'disconnect'),
+            'last_caller': ('0892', 'Anna'),
+            'last_number': ('0892', '1234'),
+            'last_called_number': ('1235', '0891'),
+            'last_call_date': ('28.12.26 10:05:00', '28.12.26 10:05:00'),
+            'call_duration': (180, 4320),
+        }
+        for name, (incoming, outgoing) in expected.items():
+            with self.subTest(name=name):
+                self.assertEqual((values[f'{name}_incoming'], values[f'{name}_outgoing']), (incoming, outgoing))
+        self.assertEqual((values['call_event'], values['call_direction']), ('disconnect', 'outgoing'))
+
+    def test_start_values_of_calls_without_numbers(self):
+        values = self.get_start_values(
+            {'Type': '1', 'Caller': None, 'CalledNumber': '1234', 'Duration': '10:05'},
+            {'Type': '3', 'Caller': None, 'Called': '0891'},
+        )
+        self.assertEqual((values['last_caller_incoming'], values['last_number_incoming']), ('Unbekannt', ''))
+        self.assertEqual((values['last_caller_outgoing'], values['last_number_outgoing']), ('0891', ''))
+        self.assertEqual(values['call_duration_incoming'], 36300)
+
+    def test_states_are_reset_without_calls(self):
+        values = self.get_start_values()
+        states = {'is_call_incoming': False, 'is_call_outgoing': False}
+        events = dict.fromkeys(('call_event', 'call_event_incoming', 'call_event_outgoing'), 'disconnect')
+        self.assertEqual(values, {**states, **events})
 
 
 class TestConnection(unittest.TestCase):
