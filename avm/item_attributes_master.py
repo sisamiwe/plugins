@@ -1969,7 +1969,8 @@ def create_plugin_yaml_avm_data_type_valids(ifaces: list = ATTRIBUTES_LIST):
             valid_list_desc_str = f"""{valid_list_desc_str}\n\
                           - '{AVM_DATA_TYPES[iface][avm_data_type]['description']:<}'"""
 
-    valid_list_desc_str = f"""{valid_list_desc_str}\n\r"""
+    # blank line before the next item attribute
+    valid_list_desc_str = f'{valid_list_desc_str}\n\n'
 
     return valid_list_str, valid_list_desc_str
 

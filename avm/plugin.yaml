@@ -556,6 +556,7 @@ item_attributes:
             - Vorlage oder Szenario mit True anwenden; "avm_ain" ist die Kennung der Vorlage (tmp...)
               # smarthome-trigger Attributes
             - Routine aktivieren oder deaktivieren; "avm_ain" ist die Kennung der Routine (trg...)
+
     avm_incoming_allowed:
         type: str
         mandatory: false
