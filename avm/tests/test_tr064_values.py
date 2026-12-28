@@ -167,5 +167,16 @@ class TestPhonebook(unittest.TestCase):
                 self.assertEqual(device.get_contact_name_by_phone_number(number), name)
 
 
+class TestDeviceLog(unittest.TestCase):
+    def test_empty_lines_are_skipped(self):
+        device = create_device(create_plugin())
+        device.log_entry_count = 0
+        entry = ['28.12.2026 10:00:00', 'Message', '-', '-']
+        for log, expected in (('', []), ('28.12.26 10:00:00 Message\n', [entry])):
+            with self.subTest(log=log):
+                device._poll_fritz_device = mock.Mock(return_value=log)
+                self.assertEqual(device.get_device_log_from_tr064_separated(), expected)
+
+
 if __name__ == '__main__':
     unittest.main()

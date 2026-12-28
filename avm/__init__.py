@@ -2258,6 +2258,8 @@ class FritzDevice:
             # bring data to needed format
             log_list = []
             for text in data:
+                if not text.strip():
+                    continue
                 l_date = text[:8]
                 l_time = text[9:17]
                 l_text = text[18:]
