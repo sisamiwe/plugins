@@ -2228,30 +2228,24 @@ class FritzDevice:
     # ----------------------------------
     # logs methods
     # ----------------------------------
-    # TODO: rewrite to -> list[str]?
-    # --> das ist Bestandscode und diente zur Anzeige von "Fließtext" in der Visu
-    def get_device_log_from_tr064(self):
+    def get_device_log_from_tr064(self) -> list[str]:
         """
         uses: https://avm.de/fileadmin/user_upload/Global/Service/Schnittstellen/deviceinfoSCPD.pdf
 
-        Gets the Device Log via TR-064
-        :return: Array of Device Log Entries (Strings)
+        Gets the Device Log via TR-064; the item with avm_data_type 'device_log' contains it as continuous text
+        :return: List of Device Log Entries, empty if the log is not available
         """
         # device_log = self.client.InternetGatewayDevice.DeviceInfo.GetDeviceLog()['NewDeviceLog']
         device_log = self._poll_fritz_device('device_log', enforce_read=True)
-
-        if device_log is None:
-            return ''
-        if isinstance(device_log, str):
-            return device_log.split('\n')
-        else:
-            return device_log
+        if not isinstance(device_log, str):
+            return []
+        return [entry for entry in device_log.splitlines() if entry.strip()]
 
     def get_device_log_from_tr064_separated(self):
 
         data = self.get_device_log_from_tr064()
 
-        if data and isinstance(data, list):
+        if data:
             # cut data if needed
             if self.log_entry_count:
                 data = data[: self.log_entry_count]
@@ -2259,8 +2253,6 @@ class FritzDevice:
             # bring data to needed format
             log_list = []
             for text in data:
-                if not text.strip():
-                    continue
                 l_date = text[:8]
                 l_time = text[9:17]
                 l_text = text[18:]

@@ -177,7 +177,7 @@ class TestDeviceLog(unittest.TestCase):
         device = create_device(create_plugin())
         device.log_entry_count = 0
         entry = ['28.12.2026 10:00:00', 'Message', '-', '-']
-        for log, expected in (('', []), ('28.12.26 10:00:00 Message\n', [entry])):
+        for log, expected in (('', None), ('28.12.26 10:00:00 Message\n', [entry])):
             with self.subTest(log=log):
                 device._poll_fritz_device = mock.Mock(return_value=log)
                 self.assertEqual(device.get_device_log_from_tr064_separated(), expected)
@@ -229,6 +229,13 @@ class TestRequestsPerCycle(TestCyclicUpdate):
             self.device._poll_fritz_device('uptime', enforce_read=True)
             self.device.cyclic_item_update()
         self.assertEqual([value for value, _ in self.item.writes], ['2'])
+
+    def test_log_is_always_a_list(self):
+        device = create_device(create_plugin())
+        for log, expected in ((None, []), (401, []), ('', []), ('Entry 1\nEntry 2\n', ['Entry 1', 'Entry 2'])):
+            with self.subTest(log=log):
+                device._poll_fritz_device = mock.Mock(return_value=log)
+                self.assertEqual(device.get_device_log_from_tr064(), expected)
 
 
 if __name__ == '__main__':
