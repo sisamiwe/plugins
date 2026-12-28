@@ -101,6 +101,11 @@ class TestCyclicUpdate(unittest.TestCase):
         self.update(*[requests.exceptions.HTTPError('404')] * 2)
         self.assertEqual(self.config['error_count'], 2)
 
+    def test_blacklisted_item_is_logged_once(self):
+        with self.assertLogs(level='INFO') as logs:
+            self.update(713, 713, 713, 713)
+        self.assertEqual(len([line for line in logs.output if 'is blacklisted' in line]), 1)
+
 
 class TestCalllist(unittest.TestCase):
     def test_current_calllist_is_returned(self):

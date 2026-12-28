@@ -1357,9 +1357,6 @@ class FritzDevice:
 
             # check if item is blacklisted
             if error_count >= ERROR_COUNT_TO_BE_BLACKLISTED:
-                self.logger.info(
-                    f'Item {item.property.path} is blacklisted due to exceptions in former update cycles. Item will be ignored.'
-                )
                 continue
 
             # read items with cycle == 0 just at init
@@ -1394,6 +1391,10 @@ class FritzDevice:
                     f'{item.property.path} caused error. New error_count: {error_count}. Item will be blacklisted after {ERROR_COUNT_TO_BE_BLACKLISTED} consecutive errors.'
                 )
                 item_config['error_count'] = error_count
+                if error_count >= ERROR_COUNT_TO_BE_BLACKLISTED:
+                    self.logger.info(
+                        f'Item {item.property.path} is blacklisted due to errors in the last update cycles. Item will be ignored.'
+                    )
 
             # set next due date
             item_config['next_update'] = current_time + cycle
