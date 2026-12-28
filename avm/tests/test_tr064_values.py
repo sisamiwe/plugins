@@ -34,6 +34,12 @@ class TestUnavailableValues(unittest.TestCase):
         for function in (self.device.get_wlan, self.device.get_tam, self.device.get_deflection):
             self.assertIsNone(function(0))
 
+    def test_unknown_host_is_not_active(self):
+        for data, expected in ((714, False), (None, False), ('0', False), ('1', True)):
+            with self.subTest(data=data):
+                self.device._poll_data.return_value = data
+                self.assertIs(self.device.is_host_active('00:00:00:00:00:01'), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
