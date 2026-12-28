@@ -664,10 +664,12 @@ class TestActivation(unittest.TestCase):
 
     def test_values_in_plugin_yaml(self):
         with open(master.FILENAME_PLUGIN, encoding='utf-8') as file:
-            parameters = ruamel.yaml.YAML(typ='safe').load(file)['parameters']
+            parameter = ruamel.yaml.YAML(typ='safe').load(file)['parameters']['avm_smarthome']
         # the first one is used by SmartHomeNG for invalid values
-        self.assertEqual(parameters['avm_smarthome']['valid_list_ci'], ['none', 'AHA', 'REST', 'REST+AHA'])
-        self.assertEqual(parameters['avm_smarthome']['default'], 'none')
+        self.assertEqual(parameter['valid_list_ci'], ['none', 'AHA', 'REST', 'REST+AHA'])
+        self.assertEqual(parameter['default'], 'none')
+        for language in ('de', 'en'):
+            self.assertEqual(len(parameter['valid_list_description'][language]), 4)
 
 
 class TestRestExclusive(RestTestCase):
