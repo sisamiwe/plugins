@@ -1,6 +1,10 @@
 """Connection and events of the call monitor."""
 
+import socket
+import threading
+import time
 import unittest
+from unittest import mock
 
 from plugins.avm import Callmonitor
 from plugins.avm.tests.test_plugin_lifecycle import Item, create_plugin
@@ -55,6 +59,81 @@ class TestEvents(unittest.TestCase):
                 monitor = self.create_monitor(callback, **{caller: direction, state: direction})
                 monitor._parse_line(f'28.12.26 10:00:00;{event}')
                 self.assertEqual(self.get_values(caller), ['0891234567'])
+
+
+class TestConnection(unittest.TestCase):
+    def setUp(self):
+        self.server = socket.create_server(('127.0.0.1', 0))
+        self.server.settimeout(5)
+        self.addCleanup(self.server.close)
+        patcher = mock.patch.object(Callmonitor, 'RECONNECT_DELAY', 0.05)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        plugin = create_plugin()
+        plugin.get_item_list = lambda **kwargs: []
+        self.monitor = Callmonitor('127.0.0.1', self.server.getsockname()[1], None, '', plugin)
+        self.addCleanup(self.monitor.disconnect)
+        self.lines = []
+        self.received = threading.Event()
+        self.monitor._parse_line = self.receive
+
+    def receive(self, line):
+        self.lines.append((threading.current_thread(), line))
+        self.received.set()
+
+    def accept(self):
+        connection = self.server.accept()[0]
+        self.addCleanup(connection.close)
+        return connection
+
+    def send(self, connection, *parts):
+        self.received.clear()
+        for part in parts:
+            connection.sendall(part)
+            time.sleep(0.05)
+        self.assertTrue(self.received.wait(5))
+
+    def test_one_thread_listens_after_reconnects(self):
+        thread = self.monitor._listen_thread
+        for _ in range(3):
+            self.accept().close()
+        connection = self.accept()
+        for number in range(5):
+            self.send(connection, b'line %d\n' % number)
+        self.assertEqual(self.lines, [(thread, f'line {number}') for number in range(5)])
+
+    def test_split_line_and_character(self):
+        self.send(self.accept(), b'M\xc3', b'\xbcller', b';1\n')
+        self.assertEqual([line for _, line in self.lines], ['Müller;1'])
+
+    def test_reconnect_is_repeated_until_successful(self):
+        connection = self.accept()
+        with mock.patch.object(self.monitor, '_open_connection', side_effect=ConnectionRefusedError) as open_connection:
+            connection.close()
+            for _ in range(100):
+                if open_connection.call_count > 2:
+                    break
+                time.sleep(0.05)
+            self.assertGreater(open_connection.call_count, 2)
+            self.assertFalse(self.monitor._listen_active)
+        self.send(self.accept(), b'line\n')
+        self.assertTrue(self.monitor._listen_active)
+
+    def test_disconnect_ends_thread_and_closes_connection(self):
+        connection = self.accept()
+        connection.settimeout(5)
+        self.monitor.disconnect()
+        self.assertFalse(self.monitor._listen_thread.is_alive())
+        self.assertEqual(connection.recv(1), b'')
+        self.assertEqual(self.monitor.conn.fileno(), -1)
+
+    def test_disconnect_ends_reconnect(self):
+        self.server.close()
+        with mock.patch.object(self.monitor, '_open_connection', side_effect=ConnectionRefusedError):
+            self.monitor._close_connection()
+            time.sleep(0.2)
+            self.monitor.disconnect()
+        self.assertFalse(self.monitor._listen_thread.is_alive())
 
 
 if __name__ == '__main__':

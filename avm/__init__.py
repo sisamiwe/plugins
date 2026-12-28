@@ -5342,6 +5342,10 @@ class FritzHomeRest(FritzHome):
 
 
 class Callmonitor:
+    # time in seconds
+    CONNECT_TIMEOUT = 10
+    RECONNECT_DELAY = 10
+
     def __init__(self, host, port, callback, call_monitor_incoming_filter, plugin_instance):
         """
         Init the Callmonitor class
@@ -5368,6 +5372,7 @@ class Callmonitor:
         self._call_outgoing_cid = dict()
         self.conn = None
         self._listen_thread = None
+        self._stop_listening = threading.Event()
 
         # connect
         self.connect()
@@ -5376,56 +5381,97 @@ class Callmonitor:
 
     def connect(self):
         """
-        Connects to the call monitor of the AVM device
+        Connects to the call monitor of the AVM device and starts to listen
         """
-        if self._listen_active:
+        if self._listen_thread and self._listen_thread.is_alive():
             if self.debug_log:
                 self.logger.debug('MonitoringService: Connect called while listen active')
             return
 
-        self.conn = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
-            self.conn.connect((self.host, self.port))
-            _name = f'plugins.{self._plugin_instance.get_fullname()}.Monitoring_Service'
-            self._listen_thread = threading.Thread(target=self._listen, name=_name).start()
-        except Exception as e:
+            self.conn = self._open_connection()
+        except OSError as e:
             self.conn = None
             self.logger.error(
                 f'MonitoringService: Cannot connect to {self.host} on port: {self.port}, CallMonitor activated by #96*5*? - Error: {e}'
             )
-        else:
-            if self.debug_log:
-                self.logger.debug('MonitoringService: connection established')
+            return
+
+        self._listen_active = True
+        # each thread has its own event, so a former thread can not be reactivated
+        self._stop_listening = threading.Event()
+        self._listen_thread = threading.Thread(
+            target=self._listen,
+            args=(self._stop_listening,),
+            name=f'plugins.{self._plugin_instance.get_fullname()}.Monitoring_Service',
+            daemon=True,
+        )
+        self._listen_thread.start()
+        if self.debug_log:
+            self.logger.debug('MonitoringService: connection established')
+
+    def _open_connection(self) -> socket.socket:
+        """Open the connection; raises OSError, if this is not possible"""
+        conn = socket.create_connection((self.host, self.port), timeout=self.CONNECT_TIMEOUT)
+        # there is no data between the calls, so wait without timeout, but detect a device, which has disappeared
+        conn.settimeout(None)
+        conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        if hasattr(socket, 'TCP_KEEPIDLE'):
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 60)
+        return conn
+
+    def _close_connection(self):
+        """Close the connection; this ends a waiting recv() of the listening thread"""
+        if self.conn:
+            try:
+                self.conn.shutdown(socket.SHUT_RDWR)
+            except OSError as e:
+                self.logger.debug(f'Error {e!r} occurred during shutdown of Callmonitor.')
+            self.conn.close()
 
     def disconnect(self):
         """
         Disconnects from the call monitor of the AVM device
         """
         self.logger.debug('MonitoringService: disconnecting')
+        self._stop_listening.set()
         self._listen_active = False
         self._stop_counter('incoming')
         self._stop_counter('outgoing')
+        self._close_connection()
 
-        if self._listen_thread and self._listen_thread.is_alive():
-            try:
-                self._listen_thread.join(1)
-            except Exception as e:  # AttributeError
-                self.logger.debug(f'Error {e!r} occurred during disconnecting of Callmonitor.')
-                pass
+        # items set by the listening thread can stop the plugin
+        if self._listen_thread and self._listen_thread is not threading.current_thread():
+            self._listen_thread.join(1)
 
-        if self.conn:
-            try:
-                self.conn.shutdown(2)
-            except Exception as e:
-                self.logger.debug(f'Error {e!r} occurred during shutdown of Callmonitor.')
-                pass
-
-    def reconnect(self):
+    def _restore_connection(self, stop: threading.Event) -> bool:
         """
-        Reconnects to the call monitor of the AVM device
+        Try to connect again until this is successful or the call monitor is disconnected
+
+        :return: True, if the connection is restored
         """
-        self.disconnect()
-        self.connect()
+        self.logger.warning('CallMonitor connection not open anymore. Try to reconnect')
+        self._listen_active = False
+        self._stop_counter('incoming')
+        self._stop_counter('outgoing')
+        self._close_connection()
+
+        while not stop.wait(self.RECONNECT_DELAY):
+            try:
+                self.conn = self._open_connection()
+            except OSError as e:
+                self.logger.debug(f'MonitoringService: Error {e!r} occurred during reconnect.')
+                continue
+
+            # disconnect() may have closed the former connection in the meantime
+            if stop.is_set():
+                self._close_connection()
+                break
+
+            self._listen_active = True
+            self.logger.info('CallMonitor connection restored')
+            return True
+        return False
 
     def set_callmonitor_item_values_initially(self):
         """
@@ -5584,25 +5630,30 @@ class Callmonitor:
         """Returns number of monitor items (all items of MonitoringService service)"""
         return len(self.item_list())
 
-    def _listen(self, recv_buffer: int = 4096):
+    def _listen(self, stop: threading.Event, recv_buffer: int = 4096):
         """
         Function which listens to the established connection.
         """
-        self._listen_active = True
-        buffer = ''
-        while self._listen_active:
-            data = self.conn.recv(recv_buffer)
-            if data.decode('utf-8') == '' and self._listen_active:
-                self.logger.warning('CallMonitor connection not open anymore. Try to reconnect')
-                self.reconnect()
-            else:
-                if self.debug_log:
-                    self.logger.debug(f"Data Received from CallMonitor: '{data.decode('utf-8')}'")
-            buffer += data.decode('utf-8')
-            while buffer.find('\n') != -1:
-                line, buffer = buffer.split('\n', 1)
+        buffer = b''
+        while not stop.is_set():
+            try:
+                data = self.conn.recv(recv_buffer)
+            except OSError as e:
+                self.logger.debug(f'MonitoringService: Error {e!r} occurred while listening.')
+                data = b''
+
+            if not data:
+                if stop.is_set() or not self._restore_connection(stop):
+                    return
+                buffer = b''
+                continue
+
+            if self.debug_log:
+                self.logger.debug(f"Data Received from CallMonitor: '{data!r}'")
+            *lines, buffer = (buffer + data).split(b'\n')
+            for line in lines:
                 if line:
-                    self._parse_line(line)
+                    self._parse_line(line.decode('utf-8', errors='replace'))
 
     def _start_counter(self, direction: str):
         """
