@@ -434,8 +434,14 @@ class AVM(SmartPlugin):
                 f'{target}: Added cyclic worker thread ({workercycle} sec cycle). Shortest item update cycle found: {shortestcycle} sec'
             )
             return True
-        else:
-            return False
+
+        if items:
+            # all items are just read once
+            self.scheduler_add(f'poll_{target}', fct, prio=5, cron=f'init+{offset}')
+            self.logger.info(f'{target}: Items will be read once, as no item has an update cycle.')
+            return True
+
+        return False
 
     def stop(self):
         """

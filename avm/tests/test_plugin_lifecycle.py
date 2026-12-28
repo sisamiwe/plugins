@@ -484,6 +484,16 @@ class TestRestart(unittest.TestCase):
         self.assertEqual(set(self.jobs), {'poll_tr064', 'poll_smarthome'})
         self.assertIsNotNone(self.plugin.monitoring_service)
 
+    def test_items_without_cycle_are_read_once(self):
+        for item in (self.uptime, self.temperature):
+            self.items[item]['avm_data_cycle'] = 0
+        with mock.patch.object(AVM, 'scheduler_add') as scheduler_add:
+            self.plugin.run()
+        self.assertEqual([call.args[0] for call in scheduler_add.call_args_list], ['poll_tr064', 'poll_smarthome'])
+        for call in scheduler_add.call_args_list:
+            self.assertNotIn('cycle', call.kwargs)
+            self.assertTrue(call.kwargs['cron'].startswith('init+'))
+
     def test_unreachable_device_is_connected_later(self):
         create = self.classes['FritzDevice'].side_effect
         self.classes['FritzDevice'].side_effect = lambda *args: mock.Mock(connected=False)
