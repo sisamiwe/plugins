@@ -131,5 +131,41 @@ class TestHosts(unittest.TestCase):
         self.assertEqual(self.device.get_hosts_list(['hostname']), [{'hostname': 'pc'}])
 
 
+class TestPhonebook(unittest.TestCase):
+    def test_contact_of_number(self):
+        contacts = (
+            ('Long', '0891234567'),
+            ('Short', '1234'),
+            ('International', '+49 30 / 765-4321'),
+            ('Internal', '**610'),
+            ('Austria', '004312345678'),
+        )
+        content = ''.join(
+            f'<contact><person><realName>{name}</realName></person><number>{number}</number></contact>'
+            for name, number in contacts
+        )
+        device = create_device(create_plugin())
+        device._timeout, device.verify = 10, False
+        device._poll_fritz_device = mock.Mock(return_value='url')
+        device._request = mock.Mock(
+            return_value=mock.Mock(content=f'<phonebooks><phonebook>{content}</phonebook></phonebooks>'.encode())
+        )
+        for number, name in (
+            ('0891234567', 'Long'),
+            ('+49891234567', 'Long'),
+            ('1234567', 'Long'),
+            ('1234', 'Short'),
+            ('1234#', 'Short'),
+            ('0307654321', 'International'),
+            ('00493076543210', '00493076543210'),
+            ('**610', 'Internal'),
+            ('+4312345678', 'Austria'),
+            ('4567', '4567'),
+            ('', ''),
+        ):
+            with self.subTest(number=number):
+                self.assertEqual(device.get_contact_name_by_phone_number(number), name)
+
+
 if __name__ == '__main__':
     unittest.main()

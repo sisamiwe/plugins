@@ -127,6 +127,27 @@ def to_float(arg) -> float:
         return 0
 
 
+def normalize_phone_number(phone_number: Union[str, None]) -> str:
+    """Remove all formatting characters; an international number starts with '+'"""
+    number = ''.join(char for char in phone_number or '' if char.isdigit() or char in '+*#')
+    return f'+{number[2:]}' if number.startswith('00') else number
+
+
+def is_same_phone_number(number_1: str, number_2: str) -> bool:
+    """Compare normalized phone numbers; a national number is equal to an international one with any country code"""
+    if number_1 == number_2:
+        return True
+    if number_1.startswith('+') == number_2.startswith('+'):
+        return False
+    international, national = (number_1, number_2) if number_1.startswith('+') else (number_2, number_1)
+    # '+' and a country code of one to three digits replace the leading zero
+    return (
+        national.startswith('0')
+        and international.endswith(national[1:])
+        and 2 <= len(international) - len(national[1:]) <= 4
+    )
+
+
 def clamp(n, min_n, max_n):
     return max(min(max_n, n), min_n)
 
@@ -2108,18 +2129,21 @@ class FritzDevice:
             return phone_number
 
         phonebooks = request_response_to_xml(self._request(phonebook_url, self._timeout, self.verify))
-        if phonebooks:
-            for phonebook in phonebooks.iter('phonebook'):
-                for contact in phonebook.iter('contact'):
-                    for number in contact.findall('.//number'):
-                        if number.text:
-                            nr = number.text.strip()
-                            if phone_number in nr:
-                                return contact.find('.//realName').text
-        else:
-            self.logger.error('Phonebook not available on the FritzDevice')
+        # the complete number has priority; a number without area code is accepted, if it is not too short
+        searched_number = normalize_phone_number(phone_number)
+        partial_match = None
+        for contact in phonebooks.iter('contact'):
+            for number in contact.findall('.//number'):
+                contact_number = normalize_phone_number(number.text)
+                name = contact.findtext('.//realName')
+                if not searched_number or not contact_number or not name:
+                    continue
+                if is_same_phone_number(searched_number, contact_number):
+                    return name
+                if len(searched_number) >= 5 and contact_number.endswith(searched_number):
+                    partial_match = partial_match or name
 
-        return phone_number
+        return partial_match or phone_number
 
     def get_phone_numbers_by_name(self, name: str = '', phonebook_id: int = 0) -> dict:
         """Get phone number from phone book by contact"""
