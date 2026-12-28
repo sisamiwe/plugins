@@ -48,6 +48,13 @@ from .item_attributes_master import AVM_DATA_TYPES
 ERROR_COUNT_TO_BE_BLACKLISTED = 2
 AIN_MAX_PARENT_LEVELS = 5  # number of parent levels searched for 'avm_ain'
 
+# attribute with the index and its highest value by group of the avm_data_types, which need an index
+INDEX_ATTRIBUTES = {
+    'wlan_config': ('avm_wlan_index', 3),
+    'tam': ('avm_tam_index', 5),
+    'deflection': ('avm_deflection_index', 32),
+}
+
 # properties of all avm_data_types and the lists used by the plugin
 ATTRIBUTES = {name: properties for attributes in AVM_DATA_TYPES.values() for name, properties in attributes.items()}
 
@@ -67,15 +74,7 @@ ALL_ATTRIBUTES_WRITEABLE = ALL_ATTRIBUTES_WRITEONLY + _get_attributes(access='rw
 TR064_ATTRIBUTES = _get_attributes(interface='tr064')
 TR064_RW_ATTRIBUTES = _get_attributes(interface='tr064', access='rw')
 CALL_MONITOR_ATTRIBUTES = _get_attributes(group='call_monitor')
-CALL_MONITOR_ATTRIBUTES_TRIGGER = _get_attributes(group='call_monitor', sub_group='trigger')
-CALL_MONITOR_ATTRIBUTES_GEN = _get_attributes(group='call_monitor', sub_group='generic')
-CALL_MONITOR_ATTRIBUTES_IN = _get_attributes(group='call_monitor', sub_group='in')
-CALL_MONITOR_ATTRIBUTES_OUT = _get_attributes(group='call_monitor', sub_group='out')
-CALL_MONITOR_ATTRIBUTES_DURATION = _get_attributes(group='call_monitor', sub_group='duration')
-TAM_ATTRIBUTES = _get_attributes(group='tam')
-WLAN_CONFIG_ATTRIBUTES = _get_attributes(group='wlan_config')
 HOST_ATTRIBUTES_CHILD = _get_attributes(group='host', sub_group='child')  # avm_mac needed
-DEFLECTION_ATTRIBUTES = _get_attributes(group='deflection')
 
 SMARTHOME_ATTRIBUTES = _get_attributes(interface='smarthome')
 SMARTHOME_WO_ATTRIBUTES = _get_attributes(interface='smarthome', access='wo')
@@ -551,238 +550,102 @@ class AVM(SmartPlugin):
                         can be sent to the knx with a knx write function within the knx plugin.
         """
 
-        item_config = dict()
+        avm_data_type = self.get_iattr_value(item.conf, 'avm_data_type')
+        if avm_data_type is None:
+            return None
 
-        def _find_attribute(attribute: str, level: int = 1):
-            """
-            Get attribute of the item or the closest of its parents
-
-            :param attribute: attribute to be searched
-            :param level: number of parent levels to be searched
-            """
-            return item.find_attribute_with_instance(attribute, None, level=level, plugin=self)
-
-        def _get_item_ain() -> Union[str, None]:
-            """
-            Get AIN of device from item.conf
-            """
-            ain_device = _find_attribute('ain')
-            if ain_device:
-                # deprecated warning for attribute 'ain'
-                self.logger.warning(
-                    f"Item {item.property.path} uses deprecated 'ain' attribute. Please consider to switch to 'avm_ain'."
-                )
-            else:
-                ain_device = _find_attribute('avm_ain', AIN_MAX_PARENT_LEVELS)
-
-            if ain_device is None:
-                self.logger.error(f'Device AIN for {item.property.path} is not defined or instance not given')
-
-            return ain_device
-
-        def _get_index(attribute: str, max_index: int) -> Union[int, None]:
-            """
-            Get zero based index from an attribute, which starts with 1
-            """
-            index = _find_attribute(attribute)
-            if index is None:
-                return None
-
-            if not 1 <= int(index) <= max_index:
-                self.logger.warning(
-                    f'Attribute {attribute!r} for item {item.property.path} not in valid range 1-{max_index}.'
-                )
-                return None
-
-            return int(index) - 1
-
-        def get_smarthome_index() -> bool:
-            index = _get_item_ain()
-            if index:
-                self.logger.debug(
-                    f'Item {item.property.path} with avm device attribute and defined avm_ain={index} found; append to list.'
-                )
-                item_config.update({'interface': 'smarthome', 'index': index})
-                return True
-            else:
-                self.logger.warning(
-                    f"Item {item.property.path} with avm attribute found, but 'avm_ain' is not defined; Item will be ignored."
-                )
-                return False
-
-        def get_tr064_index() -> bool:
-            index = None
-            # handle wlan items
-            if avm_data_type in WLAN_CONFIG_ATTRIBUTES:
-                index = _get_index('avm_wlan_index', 3)
-                if index is not None:
-                    self.logger.debug(
-                        f"Item {item.property.path} with avm device attribute {avm_data_type!r} and defined 'avm_wlan_index' with {index!r} found; append to list."
-                    )
-                else:
-                    self.logger.warning(
-                        f"Item {item.property.path} with avm attribute {avm_data_type!r} found, but 'avm_wlan_index' is not defined; Item will be ignored."
-                    )
-                    return False
-
-            # handle network_device / host child related items
-            elif avm_data_type in HOST_ATTRIBUTES_CHILD:
-                index = _find_attribute('avm_mac')
-                if index is not None:
-                    self.logger.debug(
-                        f"Item {item.property.path} with avm device attribute {avm_data_type!r} and defined 'avm_mac' with {index!r} found; append to list."
-                    )
-                else:
-                    self.logger.warning(
-                        f"Item {item.property.path} with avm attribute {avm_data_type!r} found, but 'avm_mac' is not defined; Item will be ignored."
-                    )
-                    return False
-
-            # handle tam related items
-            elif avm_data_type in TAM_ATTRIBUTES:
-                index = _get_index('avm_tam_index', 5)
-                if index is not None:
-                    self.logger.debug(
-                        f"Item {item.property.path} with avm device attribute {avm_data_type!r} and defined 'avm_tam_index' with {index!r} found; append to list."
-                    )
-                else:
-                    self.logger.warning(
-                        f"Item {item.property.path} with avm attribute {avm_data_type!r} found, but 'avm_tam_index' is not defined; Item will be ignored."
-                    )
-                    return False
-
-            # handle smarthome items using tr-064 interface
-            elif avm_data_type in ('aha_device', 'hkr_device'):
-                index = _get_item_ain()
-                if not index:
-                    self.logger.warning(
-                        f"Item {item.property.path} with avm attribute {avm_data_type!r} found, but 'avm_ain' is not defined; Item will be ignored."
-                    )
-                    return False
-
-            # handle deflection related items
-            elif avm_data_type in DEFLECTION_ATTRIBUTES:
-                index = _get_index('avm_deflection_index', 32)
-                if index is not None:
-                    self.logger.debug(
-                        f"Item {item.property.path} with avm device attribute {avm_data_type!r} and defined 'avm_deflection_index' with {index!r} found; append to list."
-                    )
-                else:
-                    self.logger.warning(
-                        f"Item {item.property.path} with avm attribute {avm_data_type!r} found, but 'avm_deflection_index' is not defined; Item will be ignored."
-                    )
-                    return False
-
-            item_config.update({'interface': 'tr064', 'index': index, 'error_count': 0})
-            return True
-
-        def get_monitor_index() -> bool:
-            # handle CALL_MONITOR_ATTRIBUTES_IN
-            if avm_data_type in CALL_MONITOR_ATTRIBUTES_IN:
-                monitor_item_type = 'incoming'
-
-            elif avm_data_type in CALL_MONITOR_ATTRIBUTES_OUT:
-                monitor_item_type = 'outgoing'
-
-            elif avm_data_type in CALL_MONITOR_ATTRIBUTES_GEN:
-                monitor_item_type = 'generic'
-
-            elif avm_data_type in CALL_MONITOR_ATTRIBUTES_TRIGGER:
-                avm_incoming_allowed = self.get_iattr_value(item.conf, 'avm_incoming_allowed')
-                avm_target_number = self.get_iattr_value(item.conf, 'avm_target_number')
-
-                if not avm_incoming_allowed or not avm_target_number:
-                    self.logger.error(
-                        f"For Trigger-item={item.property.path} both 'avm_incoming_allowed' and 'avm_target_number' must be specified as attributes. Item will be ignored."
-                    )
-                    return False
-                else:
-                    monitor_item_type = 'trigger'
-                    item_config.update(
-                        {'avm_incoming_allowed': avm_incoming_allowed, 'avm_target_number': avm_target_number}
-                    )
-
-            elif avm_data_type in CALL_MONITOR_ATTRIBUTES_DURATION:
-                if avm_data_type == 'call_duration_incoming':
-                    monitor_item_type = 'duration_in'
-                else:
-                    monitor_item_type = 'duration_out'
-
-            else:
-                monitor_item_type = 'generic'
-
-            item_config.update({'interface': 'monitor', 'monitor_item_type': monitor_item_type})
-            return True
-
-        if self.has_iattr(item.conf, 'avm_data_type'):
-            self.logger.debug(f'parse item: {item.property.path}')
-
-            # get avm_data_type and avm_data_cycle
-            avm_data_type = self.get_iattr_value(item.conf, 'avm_data_type')
-            avm_data_cycle = self.get_iattr_value(item.conf, 'avm_data_cycle')
-            if avm_data_cycle is None:
-                avm_data_cycle = self._cycle
-            if 0 < avm_data_cycle < 30:
-                avm_data_cycle = 30
-
-            # define initial item_config
-            item_config.update(
-                {'avm_data_type': avm_data_type, 'avm_data_cycle': avm_data_cycle, 'next_update': int(time.time())}
-            )
-
-            # handle items specific to call monitor
+        try:
             if avm_data_type in CALL_MONITOR_ATTRIBUTES:
-                if not self._call_monitor:
-                    self.logger.warning(
-                        f'Items with avm attribute {avm_data_type!r} found, which needs Call-Monitoring-Service. This is not enabled for that plugin; Item will be ignored.'
-                    )
-                    return
-
-                if not get_monitor_index():
-                    return
-
-            # handle smarthome items using the REST API or the AHA-HTTP-Interface
+                item_config = self._get_monitor_item_config(item, avm_data_type)
             elif avm_data_type in SMARTHOME_ATTRIBUTES:
-                rest_enabled = 'rest' in self._smarthome_interfaces
-                aha_enabled = 'aha' in self._smarthome_interfaces
-
-                if not self._smarthome_interfaces:
-                    self.logger.warning(
-                        f"Items with avm attribute {avm_data_type!r} found, which needs the plugin parameter 'avm_smarthome'. This is not set; Item will be ignored."
-                    )
-                    return
-
-                if avm_data_type in SMARTHOME_REST_ONLY_ATTRIBUTES and not rest_enabled:
-                    self.logger.warning(
-                        f"Item {item.property.path} uses {avm_data_type!r}, which needs the REST API. Please set plugin parameter 'avm_smarthome' to 'REST' or 'REST+AHA'; Item will be ignored."
-                    )
-                    return
-
-                if avm_data_type not in SMARTHOME_REST_ATTRIBUTES and not aha_enabled:
-                    self.logger.warning(
-                        f"Item {item.property.path} uses {avm_data_type!r}, which is not part of the REST API. Please set plugin parameter 'avm_smarthome' to 'REST+AHA' to use it; Item will be ignored."
-                    )
-                    return
-
-                if not get_smarthome_index():
-                    return
-
-                if rest_enabled and avm_data_type not in SMARTHOME_REST_ATTRIBUTES:
-                    self.logger.info(
-                        f'Item {item.property.path} uses {avm_data_type!r}, which is not part of the REST API; the AHA-HTTP-Interface will be used in addition.'
-                    )
-
-            # handle items updated by tr-064 interface
+                item_config = self._get_smarthome_item_config(item, avm_data_type)
             elif avm_data_type in TR064_ATTRIBUTES:
-                if not get_tr064_index():
-                    return
+                item_config = self._get_tr064_item_config(item, avm_data_type)
+            else:
+                raise ValueError('unknown avm_data_type')
+        except ValueError as e:
+            self.logger.warning(f'Item {item.property.path} with avm_data_type {avm_data_type!r} will be ignored: {e}')
+            return None
 
-            # add item
-            self.add_item(item, config_data_dict=item_config)
+        cycle = self.get_iattr_value(item.conf, 'avm_data_cycle')
+        if cycle is None:
+            cycle = self._cycle
+        item_config.update(
+            avm_data_type=avm_data_type,
+            avm_data_cycle=max(cycle, 30) if cycle > 0 else cycle,
+            next_update=int(time.time()),
+        )
+        self.logger.debug(f'Item {item.property.path} added: {item_config}')
+        self.add_item(item, config_data_dict=item_config)
 
-            # items which can be changed outside the plugin context
-            if avm_data_type in ALL_ATTRIBUTES_WRITEABLE:
-                return self.update_item
+        # items which can be changed outside the plugin context
+        return self.update_item if avm_data_type in ALL_ATTRIBUTES_WRITEABLE else None
+
+    def _get_monitor_item_config(self, item, avm_data_type: str) -> dict:
+        """Get configuration of a call monitor item; raises ValueError, if the item cannot be used"""
+        if not self._call_monitor:
+            raise ValueError("plugin parameter 'call_monitor' is not enabled")
+
+        item_config = {'interface': 'monitor', 'direction': ATTRIBUTES[avm_data_type]['sub_group']}
+        if avm_data_type == 'monitor_trigger':
+            for attribute in ('avm_incoming_allowed', 'avm_target_number'):
+                item_config[attribute] = self.get_iattr_value(item.conf, attribute)
+                if not item_config[attribute]:
+                    raise ValueError(f'attribute {attribute!r} is missing')
+        return item_config
+
+    def _get_smarthome_item_config(self, item, avm_data_type: str) -> dict:
+        """Get configuration of an item using REST API or AHA; raises ValueError, if the item cannot be used"""
+        if not self._smarthome_interfaces:
+            raise ValueError("plugin parameter 'avm_smarthome' is not set")
+
+        apis = ATTRIBUTES[avm_data_type]['api']
+        if not any(api.lower() in self._smarthome_interfaces for api in apis):
+            raise ValueError(f"it needs {apis[0]}, which is not enabled by plugin parameter 'avm_smarthome'")
+
+        return {'interface': 'smarthome', 'index': self._get_item_ain(item)}
+
+    def _get_tr064_item_config(self, item, avm_data_type: str) -> dict:
+        """Get configuration of an item using TR-064; raises ValueError, if the item cannot be used"""
+        group = ATTRIBUTES[avm_data_type]['group']
+        if group in INDEX_ATTRIBUTES:
+            index = self._get_item_index(item, *INDEX_ATTRIBUTES[group])
+        elif avm_data_type in HOST_ATTRIBUTES_CHILD:
+            index = self._find_item_attribute(item, 'avm_mac')
+            if index is None:
+                raise ValueError("attribute 'avm_mac' is missing")
+        elif avm_data_type in ('aha_device', 'hkr_device'):
+            index = self._get_item_ain(item)
+        else:
+            index = None
+        return {'interface': 'tr064', 'index': index, 'error_count': 0}
+
+    def _find_item_attribute(self, item, attribute: str, level: int = 1):
+        """Get attribute of the item or the closest of its parents, searching the given number of parent levels"""
+        return item.find_attribute_with_instance(attribute, None, level=level, plugin=self)
+
+    def _get_item_ain(self, item) -> str:
+        """Get AIN of the device; raises ValueError, if it is missing"""
+        ain = self._find_item_attribute(item, 'ain')
+        if ain:
+            self.logger.warning(
+                f"Item {item.property.path} uses deprecated 'ain' attribute. Please consider to switch to 'avm_ain'."
+            )
+            return ain
+
+        ain = self._find_item_attribute(item, 'avm_ain', AIN_MAX_PARENT_LEVELS)
+        if not ain:
+            raise ValueError("attribute 'avm_ain' is missing or belongs to another instance")
+        return ain
+
+    def _get_item_index(self, item, attribute: str, max_index: int) -> int:
+        """Get zero based index from an attribute, which starts with 1; raises ValueError, if it is not valid"""
+        index = self._find_item_attribute(item, attribute)
+        if index is None:
+            raise ValueError(f'attribute {attribute!r} is missing')
+        if not 1 <= int(index) <= max_index:
+            raise ValueError(f'attribute {attribute!r} is not in valid range 1-{max_index}')
+        return int(index) - 1
 
     def update_item(self, item, caller=None, source=None, dest=None):
         """
@@ -5698,11 +5561,11 @@ class Callmonitor:
 
     def item_list_incoming(self) -> list:
         """Returns duration item list of items for incoming direction"""
-        return self._plugin_instance.get_item_list(filter_key='monitor_item_type', filter_value='incoming')
+        return self._plugin_instance.get_item_list(filter_key='direction', filter_value='in')
 
     def item_list_outgoing(self) -> list:
         """Returns duration item list of items for outgoing direction"""
-        return self._plugin_instance.get_item_list(filter_key='monitor_item_type', filter_value='outgoing')
+        return self._plugin_instance.get_item_list(filter_key='direction', filter_value='out')
 
     def item_count_total(self):
         """Returns number of monitor items (all items of MonitoringService service)"""
