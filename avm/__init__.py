@@ -184,12 +184,6 @@ class AVM(SmartPlugin):
     # time in seconds between the tries to connect interfaces, which were not reachable at start
     CONNECT_CYCLE = 60
 
-    # ToDo: FritzHome.handle_updated_item: implement 'saturation'
-    # ToDo: FritzHome.handle_updated_item: implement 'unmapped_hue'
-    # ToDo: FritzHome.handle_updated_item: implement 'unmapped_saturation'
-    # ToDo: FritzHome.handle_updated_item: implement 'hsv'
-    # ToDo: FritzHome.handle_updated_item: implement 'color'
-
     def __init__(self, sh):
         """Initializes the plugin."""
         # Call init code of parent class (SmartPlugin)

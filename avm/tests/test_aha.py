@@ -105,6 +105,27 @@ class TestColor(unittest.TestCase):
             with self.assertLogs(level='WARNING'):
                 self.assertFalse(function('1', 100))
 
+    def test_color_items_can_be_written(self):
+        for avm_data_type, value, color in (
+            ('hue', 30, (30, 20)),
+            ('saturation', 100, (10, 100)),
+            ('unmapped_hue', 50, (50, 222)),
+            ('unmapped_saturation', 90, (111, 90)),
+            ('color', [200, 150], (200, 150)),
+            ('hsv', [200, 150, 128], (200, 150)),
+        ):
+            with self.subTest(avm_data_type=avm_data_type):
+                home = create_home()
+                create_lamp(home)
+                home.update_items_of_ain = mock.Mock()
+                home._plugin_instance.get_item_config = lambda item: {'index': '1'}
+                home.handle_updated_item(Item(value), avm_data_type, 0)
+                command, params = home.aha_request.call_args_list[0]
+                self.assertEqual(command, ('setunmappedcolor',))
+                self.assertEqual((params['param']['hue'], params['param']['saturation']), color)
+                if avm_data_type == 'hsv':
+                    self.assertEqual(home.aha_request.call_args.kwargs['param'], {'level': 128})
+
 
 class TestBattery(unittest.TestCase):
     def test_device_without_battery_has_no_value(self):
