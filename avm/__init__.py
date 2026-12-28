@@ -44,7 +44,7 @@ import urllib3
 from lib.model.smartplugin import SmartPlugin
 from .webif import WebInterface
 from .item_attributes_master import AVM_DATA_TYPES
-from .tr064_links import READ_ACTIONS, READ_METHODS, SET_ACTIONS, TRUE_RESPONSES
+from .tr064_links import READ_ACTIONS, READ_METHODS, SET_ACTIONS, TENTH_DEGREES, TRUE_RESPONSES
 
 ERROR_COUNT_TO_BE_BLACKLISTED = 2
 AIN_MAX_PARENT_LEVELS = 5  # number of parent levels searched for 'avm_ain'
@@ -1385,6 +1385,10 @@ class FritzDevice:
             # keep error codes and missing values, they must not be taken for False
             if isinstance(data, str):
                 data = data == TRUE_RESPONSES[avm_data_type]
+        elif avm_data_type in TENTH_DEGREES:
+            # error codes are no strings
+            if isinstance(data, str):
+                data = int(data) / 10
         elif avm_data_type == 'aha_device':
             # keep error codes and missing values, they must not be taken for OFF
             data = {'ON': True, 'OFF': False}.get(data, data)

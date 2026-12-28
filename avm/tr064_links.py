@@ -42,7 +42,7 @@ READ_ACTIONS = {
     'tamlist_url':                  ('InternetGatewayDevice', 'X_AVM_DE_TAM',             'GetMessageList',                  'NewIndex',        'NewURL'),
     'aha_device':                   ('InternetGatewayDevice', 'X_AVM_DE_Homeauto',        'GetSpecificDeviceInfos',          'NewAIN',          'NewSwitchState'),
     'hkr_device':                   ('InternetGatewayDevice', 'X_AVM_DE_Homeauto',        'GetSpecificDeviceInfos',          'NewAIN',          'NewHkrSetVentilStatus'),
-    'set_temperature':              ('InternetGatewayDevice', 'X_AVM_DE_Homeauto',        'GetSpecificDeviceInfos',          'NewAIN',          'NewFirmwareVersion'),
+    'set_temperature':              ('InternetGatewayDevice', 'X_AVM_DE_Homeauto',        'GetSpecificDeviceInfos',          'NewAIN',          'NewHkrSetTemperature'),
     'temperature':                  ('InternetGatewayDevice', 'X_AVM_DE_Homeauto',        'GetSpecificDeviceInfos',          'NewAIN',          'NewTemperatureCelsius'),
     'set_temperature_reduced':      ('InternetGatewayDevice', 'X_AVM_DE_Homeauto',        'GetSpecificDeviceInfos',          'NewAIN',          'NewHkrReduceTemperature'),
     'set_temperature_comfort':      ('InternetGatewayDevice', 'X_AVM_DE_Homeauto',        'GetSpecificDeviceInfos',          'NewAIN',          'NewHkrComfortTemperature'),
@@ -128,6 +128,9 @@ READ_METHODS = {
     'mesh_topology': ('get_mesh_topology', {}, False),
     'device_vpn': ('get_host_vpn', {}, True),
 }
+
+# Values given in 0.1°C
+TENTH_DEGREES = ('set_temperature', 'temperature', 'set_temperature_reduced', 'set_temperature_comfort')
 
 # Response, which means True
 TRUE_RESPONSES = {

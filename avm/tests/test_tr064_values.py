@@ -59,6 +59,28 @@ class TestUnavailableValues(unittest.TestCase):
         self.device._poll_data.return_value = '1'
         self.assertIs(self.device._poll_fritz_device('wlanconfig', 0), True)
 
+    def test_temperatures_are_converted(self):
+        infos = {
+            'NewFirmwareVersion': '04.94',
+            'NewTemperatureCelsius': '215',
+            'NewHkrSetTemperature': '210',
+            'NewHkrReduceTemperature': '165',
+            'NewHkrComfortTemperature': '220',
+        }
+        device = create_device(create_plugin())
+        for response in (infos, 713, dict.fromkeys(infos)):
+            for avm_data_type, expected in (
+                ('temperature', 21.5),
+                ('set_temperature', 21.0),
+                ('set_temperature_reduced', 16.5),
+                ('set_temperature_comfort', 22.0),
+            ):
+                with self.subTest(avm_data_type=avm_data_type, response=response):
+                    if response is not infos:
+                        expected = 713 if response == 713 else None
+                    with mock.patch.object(device, '_call_action', return_value=response):
+                        self.assertEqual(device._poll_fritz_device(avm_data_type, '1', enforce_read=True), expected)
+
     def test_item_keeps_its_value(self):
         item = Item(True)
         for data, successful in ((713, False), (None, True)):
