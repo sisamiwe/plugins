@@ -130,6 +130,12 @@ READ_METHODS = {
     'device_vpn': ('get_host_vpn', {}, True),
 }
 
+# Counters of 32 bit, which start at 0 again after 4 GiB; the IGD description delivers them with 64 bit by this argument
+COUNTERS_64BIT = {
+    'wan_total_bytes_sent': 'NewX_AVM_DE_TotalBytesSent64',
+    'wan_total_bytes_received': 'NewX_AVM_DE_TotalBytesReceived64',
+}
+
 # Values given in 0.1°C
 TENTH_DEGREES = ('set_temperature', 'temperature', 'set_temperature_reduced', 'set_temperature_comfort')
 

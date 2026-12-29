@@ -407,6 +407,29 @@ class TestValuesAsDeliveredByTheDevice(unittest.TestCase):
         self.answer({'NewDeflectionList': '<List></List>'})
         self.assertEqual(self.device.get_deflections(), {})
 
+    def test_counters_of_64_bit_are_preferred(self):
+        self.device.client_igd = object()
+        self.answer({'NewX_AVM_DE_TotalBytesSent64': '5000000000', 'NewX_AVM_DE_TotalBytesReceived64': '7'})
+        self.assertEqual(self.update('wan_total_bytes_sent'), (True, ['5000000000']))
+        self.assertEqual(self.update('wan_total_bytes_received'), (True, ['7']))
+        self.assertEqual(self.actions(), [('client_igd', 'GetAddonInfos')])
+
+    def test_counter_of_32_bit_without_counter_of_64_bit(self):
+        for client_igd, responses in ((None, ()), (object(), ({'NewByteSendRate': '1'},))):
+            with self.subTest(client_igd=client_igd):
+                self.device.client_igd = client_igd
+                self.answer(*responses, {'NewTotalBytesSent': '12'})
+                self.assertEqual(self.update('wan_total_bytes_sent'), (True, ['12']))
+                self.assertEqual(self.actions()[-1], ('client', 'GetTotalBytesSent'))
+
+    def test_counter_of_32_bit_does_not_replace_a_failed_one_of_64_bit(self):
+        self.device.client_igd = object()
+        for response, successful in ((606, False), (requests.exceptions.ReadTimeout('timeout'), True)):
+            with self.subTest(response=response):
+                self.answer(response)
+                self.assertEqual(self.update('wan_total_bytes_sent'), (successful, []))
+                self.assertEqual(self.actions(), [('client_igd', 'GetAddonInfos')])
+
 
 if __name__ == '__main__':
     unittest.main()

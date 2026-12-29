@@ -44,7 +44,7 @@ import urllib3
 from lib.model.smartplugin import SmartPlugin
 from .webif import WebInterface
 from .item_attributes_master import AVM_DATA_TYPES
-from .tr064_links import READ_ACTIONS, READ_METHODS, SET_ACTIONS, TENTH_DEGREES, TRUE_RESPONSES
+from .tr064_links import COUNTERS_64BIT, READ_ACTIONS, READ_METHODS, SET_ACTIONS, TENTH_DEGREES, TRUE_RESPONSES
 
 ERROR_COUNT_TO_BE_BLACKLISTED = 2
 AIN_MAX_PARENT_LEVELS = 5  # number of parent levels searched for 'avm_ain'
@@ -1368,6 +1368,16 @@ class FritzDevice:
             if remote_active:
                 return 'remote'
             return 'offline'
+
+        if avm_data_type in COUNTERS_64BIT and self.client_igd is not None:
+            response = self._poll_data(
+                'client_igd', 'WANDevice', 'WANCommonInterfaceConfig', 'GetAddonInfos', enforce_read=enforce_read
+            )
+            # no response or an error code; the counter of 32 bit must not replace the one of 64 bit
+            if not isinstance(response, dict):
+                return response
+            if response.get(COUNTERS_64BIT[avm_data_type]) is not None:
+                return response[COUNTERS_64BIT[avm_data_type]]
 
         # check if avm_data_type is linked and gather data
         if avm_data_type in READ_ACTIONS:
