@@ -1727,10 +1727,9 @@ class FritzDevice:
                 result_entry = {}
                 progress = True
                 if len(filter_incoming) > 0:
-                    call_type_element = calllist_entry.find('Type')
-                    call_type = call_type_element.text
+                    call_type = calllist_entry.findtext('Type')
                     if call_type == '1' or call_type == '2':
-                        called_number = calllist_entry.find('CalledNumber').text
+                        called_number = calllist_entry.findtext('CalledNumber') or ''
                         if filter_incoming not in called_number:
                             progress = False
 
@@ -5484,8 +5483,14 @@ class Callmonitor:
         for direction in ('incoming', 'outgoing'):
             self._set_items({f'is_call_{direction}': False, f'call_event_{direction}': 'disconnect'})
 
+        try:
+            calllist = self._plugin_instance.get_calllist() or []
+        except Exception as e:
+            self.logger.warning(f'MonitoringService: call list not available: {type(e).__name__}: {e}')
+            return
+
         # the list starts with the latest call
-        calls = [call for call in self._plugin_instance.get_calllist() or [] if call['Type'] in self.CALL_TYPES]
+        calls = [call for call in calllist if call.get('Type') in self.CALL_TYPES]
         if calls:
             self._set_items({'call_direction': self.CALL_TYPES[calls[0]['Type']]})
 
@@ -5497,12 +5502,13 @@ class Callmonitor:
             number = call.get('Caller') or ''
             if direction == 'outgoing':  # own number with prefix, e.g. 'SIP: 1234'
                 number = ''.join(filter(str.isdigit, number))
-            hours, minutes = call['Duration'].split(':')
+            hours, minutes = (call.get('Duration') or '0:00').split(':')
+            called_number = call.get('CalledNumber' if direction == 'incoming' else 'Called') or ''
             self._set_items(
                 {
-                    f'last_caller_{direction}': call.get('Name') or call[partner] or 'Unbekannt',
+                    f'last_caller_{direction}': call.get('Name') or call.get(partner) or 'Unbekannt',
                     f'last_number_{direction}': number,
-                    f'last_called_number_{direction}': call['CalledNumber' if direction == 'incoming' else 'Called'],
+                    f'last_called_number_{direction}': called_number,
                     f'last_call_date_{direction}': f'{call["Date"]:%d.%m.%y %H:%M:%S}',
                     f'call_duration_{direction}': int(hours) * 3600 + int(minutes) * 60,
                 }

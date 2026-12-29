@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest import mock
 
-from plugins.avm import Callmonitor
+from plugins.avm import Callmonitor, FritzDevice
 from plugins.avm.tests.test_plugin_lifecycle import Item, create_plugin
 
 INCOMING_CALL = ('RING;0;0891234567;1234;SIP0;', 'CONNECT;0;10;0891234567;', 'DISCONNECT;0;5;')
@@ -105,6 +105,24 @@ class TestEvents(unittest.TestCase):
                 monitor._parse_line(f'28.12.26 10:00:00;RING;0;{call_from};{call_to};SIP0;')
                 self.assertEqual(self.get_values('monitor_trigger'), values)
                 self.assertEqual(self.get_values('is_call_incoming'), states)
+
+    def test_start_without_call_list(self):
+        monitor = self.create_monitor(is_call_incoming='any', call_event='any', last_caller_incoming='any')
+        monitor._plugin_instance.get_calllist = mock.Mock(side_effect=OSError('timeout'))
+        with self.assertLogs(level='WARNING'):
+            monitor.set_callmonitor_item_values_initially()
+        self.assertEqual(self.get_values('is_call_incoming'), [False])
+        self.assertEqual(self.get_values('call_event'), ['disconnect'])
+        self.assertEqual(self.get_values('last_caller_incoming'), [])
+
+    def test_filter_of_call_list_with_call_without_called_number(self):
+        device = mock.MagicMock()
+        device._get_list_url.return_value = 'url'
+        device._request.return_value.content = (
+            b'<root><Call><Id>1</Id><Type>2</Type><CalledNumber/></Call><Call><Id>2</Id><Type>1</Type>'
+            b'<CalledNumber>1234</CalledNumber></Call></root>'
+        )
+        self.assertEqual([call['Id'] for call in FritzDevice.get_calllist(device, '1234')], ['2'])
 
     def get_start_values(self, *calls):
         """Set the values at start for the given calls of the call list, latest first"""
