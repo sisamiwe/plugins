@@ -160,7 +160,7 @@ class TestCyclicUpdate(unittest.TestCase):
         self.assertEqual(self.config['error_count'], 2)
 
     def test_blacklisted_item_is_logged_once(self):
-        with self.assertLogs(level='INFO') as logs:
+        with self.assertLogs(self.plugin.logger, 'INFO') as logs:
             self.update(713, 713, 713, 713)
         self.assertEqual(len([line for line in logs.output if 'is blacklisted' in line]), 1)
 
