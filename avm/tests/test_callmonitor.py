@@ -44,6 +44,7 @@ class TestEvents(unittest.TestCase):
         monitor._call_monitor_incoming_filter = ''
         monitor._call_ids = {'incoming': None, 'outgoing': None}
         monitor._stop_events = {}
+        monitor._ignored_calls = set()
         return monitor
 
     def get_values(self, avm_data_type):
@@ -97,7 +98,7 @@ class TestEvents(unittest.TestCase):
         for call_from, call_to, values, states in (
             ('0891', '1234', [0, 1], [True]),
             ('0892', '1234', [0], [True]),
-            ('0891', '1235', [0], []),
+            ('0891', '1235', [], []),
         ):
             with self.subTest(call_from=call_from, call_to=call_to):
                 trigger.writes.clear()
@@ -105,6 +106,25 @@ class TestEvents(unittest.TestCase):
                 monitor._parse_line(f'28.12.26 10:00:00;RING;0;{call_from};{call_to};SIP0;')
                 self.assertEqual(self.get_values('monitor_trigger'), values)
                 self.assertEqual(self.get_values('is_call_incoming'), states)
+
+    def feed(self, monitor, *events):
+        for event in events:
+            monitor._parse_line(f'29.12.26 10:00:00;{event}')
+
+    def test_filtered_call_is_ignored_completely(self):
+        names = ('call_event', 'call_direction', 'monitor_trigger', 'is_call_incoming', 'call_event_incoming')
+        monitor = self.create_monitor(**dict.fromkeys(names, 'any'))
+        monitor._plugin_instance.get_item_config(self.items['monitor_trigger']).update(
+            avm_incoming_allowed='0891', avm_target_number='5678'
+        )
+        monitor._call_monitor_incoming_filter = '1234'
+        self.feed(monitor, 'RING;0;0891;5678;SIP0;', 'CONNECT;0;10;0891;', 'DISCONNECT;0;5;')
+        self.assertEqual({name: self.get_values(name) for name in names}, dict.fromkeys(names, []))
+        self.assertEqual(monitor._ignored_calls, set())
+
+        # outgoing calls are not filtered, even with the ID of a former ignored call
+        self.feed(monitor, 'CALL;0;10;5678;0891;SIP0;', 'DISCONNECT;0;0;')
+        self.assertEqual(self.get_values('call_event'), ['call', 'disconnect'])
 
     def test_start_without_call_list(self):
         monitor = self.create_monitor(is_call_incoming='any', call_event='any', last_caller_incoming='any')

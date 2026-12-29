@@ -5354,6 +5354,8 @@ class Callmonitor:
         # ID of the current call and event to stop the counter of its duration, both by direction
         self._call_ids: Dict[str, Union[str, None]] = {'incoming': None, 'outgoing': None}
         self._stop_events: Dict[str, threading.Event] = {}
+        # IDs of the current calls, which do not pass the filter
+        self._ignored_calls: set = set()
         self.conn = None
         self._listen_thread = None
         self._stop_listening = threading.Event()
@@ -5459,6 +5461,7 @@ class Callmonitor:
             for call_id in list(self._call_ids.values()):
                 if call_id is not None:
                     self._parse_line(f';DISCONNECT;{call_id};0;')
+            self._ignored_calls.clear()
             return True
         return False
 
@@ -5634,13 +5637,23 @@ class Callmonitor:
                 f'_trigger: Event={event}, Call from={call_from}, Call to={call_to}, Time={dt}, CallID={callid}, Branch={branch}'
             )
 
+        # the filter applies to all events of an incoming call, the following ones are known by the ID only
+        if event == 'RING' and self._call_monitor_incoming_filter not in call_to:
+            self._ignored_calls.add(callid)
+            return
+        if event in ('RING', 'CALL'):
+            self._ignored_calls.discard(callid)
+        elif callid in self._ignored_calls:
+            if event == 'DISCONNECT':
+                self._ignored_calls.discard(callid)
+            return
+
         self._set_items({'call_event': event.lower()})
 
         if event == 'RING':
             self._set_items({'call_direction': 'incoming'})
             self._set_trigger_items(call_from, call_to)
-            if self._call_monitor_incoming_filter in call_to:
-                self._handle_new_call('incoming', call_from, call_to, dt, callid, event)
+            self._handle_new_call('incoming', call_from, call_to, dt, callid, event)
 
         elif event == 'CALL':
             self._set_items({'call_direction': 'outgoing'})

@@ -88,9 +88,9 @@ parameters:
         type: str
         default: ''
         description:
-            de: (optional) Filter, auf welche eigenen Rufnummern (oder Teile davon) der Callmonitor reagieren soll. Ist der Filter leer, werden alle eigenen Rufnummern überwacht. Wird ein Filterstring
-                bspw. "12234" angegeben, werden nur die eigenen Anschlussnummern, die "12234" enthalten, vom CallMonitor verarbeitet.
-            en: (optional) Filter, for which numbers (or part of the number) of own telephone connection the Callmonitor should react.
+            de: (optional) Filter, auf welche eigenen Rufnummern (oder Teile davon) der Callmonitor bei eingehenden Anrufen reagieren soll. Ist der Filter leer, werden alle eigenen Rufnummern überwacht.
+                Wird ein Filterstring bspw. "12234" angegeben, werden nur eingehende Anrufe auf eigene Anschlussnummern, die "12234" enthalten, vom CallMonitor verarbeitet. Ausgehende Anrufe werden nicht gefiltert.
+            en: (optional) Filter, for which own numbers (or part of them) the Callmonitor should react to incoming calls. Outgoing calls are not filtered.
 
     avm_smarthome:
         type: str

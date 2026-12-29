@@ -41,6 +41,7 @@ class TestCallMonitorDurationCounter(unittest.TestCase):
         monitor.debug_log = False
         monitor._call_ids = {'incoming': 'other', 'outgoing': 'other', direction: '1'}
         monitor._stop_events = {}
+        monitor._ignored_calls = set()
         self.addCleanup(monitor._stop_counter, direction)
         return monitor
 
