@@ -1409,6 +1409,9 @@ class FritzDevice:
             # same form as the result of get_host_details(); the response does not contain the requested address
             if isinstance(data, dict):
                 data = self._convert_host_entry(data, index)
+        elif avm_data_type == 'deflections_details':
+            if isinstance(data, str):
+                data = deflection_list_to_dict(data)
 
         # return result
         return data
@@ -1976,7 +1979,7 @@ class FritzDevice:
         return self._poll_fritz_device('number_of_deflections', enforce_read=True)
 
     def get_deflections(self):
-        """Get deflections as dict"""
+        """Get deflections as dict by their id"""
         # return self.client.InternetGatewayDevice.X_AVM_DE_OnTel.GetDeflections()['NewDeflectionList']
         return self._poll_fritz_device('deflections_details', enforce_read=True)
 
@@ -5768,6 +5771,19 @@ def lxml_element_to_dict(node):
         else:
             result[key] = value
     return result
+
+
+def deflection_list_to_dict(deflection_list: str) -> dict:
+    """Return the deflections of the XML list by their id"""
+    if not deflection_list.strip():
+        return {}
+
+    xmlparser = ET.XMLParser(resolve_entities='internal')
+    deflections = {}
+    for entry in ET.fromstring(deflection_list.encode('utf-8'), parser=xmlparser).iter('Item'):
+        values = {element.tag: element.text or '' for element in entry}
+        deflections[to_int(values.pop('DeflectionId', len(deflections)))] = values
+    return deflections
 
 
 def request_response_to_xml(request):

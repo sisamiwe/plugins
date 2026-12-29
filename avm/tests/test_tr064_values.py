@@ -395,6 +395,18 @@ class TestValuesAsDeliveredByTheDevice(unittest.TestCase):
         self.assertEqual(self.device.get_host_details(3)['mac_address'], self.MAC)
         self.assertEqual(self.actions(), [('client', 'GetGenericHostEntry')])
 
+    def test_deflections_are_a_dict(self):
+        entry = (
+            '<Item><DeflectionId>{}</DeflectionId><Enable>1</Enable><Type>fromNumber</Type><Number>012345</Number>'
+            '<Outgoing></Outgoing></Item>'
+        )
+        self.answer({'NewDeflectionList': f'<List>{entry.format(0)}{entry.format(1)}</List>'})
+        values = {'Enable': '1', 'Type': 'fromNumber', 'Number': '012345', 'Outgoing': ''}
+        self.assertEqual(self.update('deflections_details'), (True, [{0: values, 1: values}]))
+
+        self.answer({'NewDeflectionList': '<List></List>'})
+        self.assertEqual(self.device.get_deflections(), {})
+
 
 if __name__ == '__main__':
     unittest.main()
