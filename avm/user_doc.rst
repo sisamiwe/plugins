@@ -35,6 +35,18 @@ Beschreibung der Schnittstellen durch FRITZ!:
 - AHA-HTTP-Interface: https://fritz.support/resources/AHA-HTTP-Interface.pdf
 - Smart Home REST API: https://fritz.support/resources/SmarthomeRestApiFRITZOS85.yaml
 
+Die Smarthome Funktionen wurden anhand folgender Stände der Beschreibungen umgesetzt:
+
+- AHA-HTTP-Interface: Version 1.63, Dokument vom 05.08.2025
+- Smart Home REST API: Version 1.0.1 für FRITZ!OS 8.50, vom 18.09.2026
+
+Nicht alle Möglichkeiten dieser Beschreibungen sind umgesetzt. Es fehlen:
+
+- bei beiden Schnittstellen: Geräte, Gruppen, Vorlagen und Routinen anlegen, ändern, umbenennen oder löschen,
+  Zeitschaltungen, die Anmeldung neuer Geräte sowie Farben aus der Farbpalette der FRITZ!Box
+- Smart Home REST API: Statistiken (nur über AHA), der gesperrte Temperaturbereich der Heizkörperregler, Geofencing
+  sowie Zusatzinformationen wie Gerätekategorie, Stromkosten oder CO2-Werte
+
 
 Unterstützung erhält man im Forum unter: https://knx-user-forum.de/forum/supportforen/smarthome-py/934835-avm-plugin
 
