@@ -197,7 +197,7 @@ item_attributes:
             - wan_is_connected
             - wan_uptime
             - wan_ip
-            - wan_ip_v6
+            - wan_ip_v6  # since 2.2.4
             - wan_upstream
             - wan_downstream
             - wan_total_packets_sent
@@ -230,8 +230,8 @@ item_attributes:
             - device_ip
             - device_connection_type
             - device_hostname
-            - device_vpn
-            - device_connection_location
+            - device_vpn  # since 2.2.5
+            - device_connection_location  # since 2.2.5
             - connection_status
             - is_host_active
             - host_info
@@ -328,35 +328,35 @@ item_attributes:
             - statistics_voltage
             - statistics_power
             - statistics_energy
-            - statistics_energy_daily
-            - statistics_energy_24h
-            - statistics_energy_week
-            - unit_type
-            - update_available
+            - statistics_energy_daily  # since 2.4.0
+            - statistics_energy_24h  # since 2.4.0
+            - statistics_energy_week  # since 2.4.0
+            - unit_type  # since 2.4.0
+            - update_available  # since 2.4.0
             # smarthome: hkr
-            - thermostat_state
-            - adaptive_heating_active
-            - next_change_time
-            - next_change_temperature
+            - thermostat_state  # since 2.4.0
+            - adaptive_heating_active  # since 2.4.0
+            - next_change_time  # since 2.4.0
+            - next_change_temperature  # since 2.4.0
             # smarthome: powermeter
-            - current
+            - current  # since 2.4.0
             # smarthome: switch
-            - outlet_state
+            - outlet_state  # since 2.4.0
             # smarthome: powermeter
-            - smartmeter_state
+            - smartmeter_state  # since 2.4.0
             # smarthome: illuminance
-            - illuminance
+            - illuminance  # since 2.4.0
             # smarthome: alarm
-            - alert_type
-            - last_alert_time
+            - alert_type  # since 2.4.0
+            - last_alert_time  # since 2.4.0
             # smarthome: button
-            - last_button_time
+            - last_button_time  # since 2.4.0
             # smarthome: blind
-            - blind_action
+            - blind_action  # since 2.4.0
             # smarthome: template
-            - template_apply
+            - template_apply  # since 2.4.0
             # smarthome: trigger
-            - trigger_enabled
+            - trigger_enabled  # since 2.4.0
         valid_list_description:
             # tr064: fritz_device
             - 'Laufzeit des Fritzdevice in Sekunden [ro, num]'
