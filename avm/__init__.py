@@ -1728,7 +1728,7 @@ class FritzDevice:
                 progress = True
                 if len(filter_incoming) > 0:
                     call_type = calllist_entry.findtext('Type')
-                    if call_type == '1' or call_type == '2':
+                    if call_type in ('1', '2', '9', '10'):  # incoming
                         called_number = calllist_entry.findtext('CalledNumber') or ''
                         if filter_incoming not in called_number:
                             progress = False

@@ -190,6 +190,19 @@ class TestEvents(unittest.TestCase):
         )
         self.assertEqual([call['Id'] for call in FritzDevice.get_calllist(device, '1234')], ['2'])
 
+    def test_filter_of_call_list_applies_to_all_incoming_types(self):
+        calls = ''.join(
+            f'<Call><Id>{call_type}-{number}</Id><Type>{call_type}</Type><CalledNumber>{number}</CalledNumber></Call>'
+            for call_type in (1, 2, 3, 9, 10, 11)
+            for number in (1234, 5678)
+        )
+        device = mock.MagicMock()
+        device._get_list_url.return_value = 'url'
+        device._request.return_value.content = f'<root>{calls}</root>'.encode()
+        ids = [call['Id'] for call in FritzDevice.get_calllist(device, '1234')]
+        # outgoing calls (3, 11) are not filtered
+        self.assertEqual(ids, ['1-1234', '2-1234', '3-1234', '3-5678', '9-1234', '10-1234', '11-1234', '11-5678'])
+
     def get_start_values(self, *calls):
         """Set the values at start for the given calls of the call list, latest first"""
         names = [f'{name}_{direction}' for name in START_VALUES for direction in ('incoming', 'outgoing')]
