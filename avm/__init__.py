@@ -3917,12 +3917,12 @@ class FritzHome:
             if powermeter_element is not None:
                 self.power = get_node_value_as_float_1000(powermeter_element, 'power')  # raw value in 0.001W
                 self.voltage = get_node_value_as_float_1000(powermeter_element, 'voltage')  # raw value in 0.001V
-                self.energy = get_node_value_as_int(powermeter_element, 'energy')  # raw value in 1Wh
+                self.energy = get_optional_node_value_as_int(powermeter_element, 'energy')  # raw value in 1Wh
 
-                if self.power and self.voltage:
+                if self.power is not None and self.voltage:
                     self.current = round(self.power / self.voltage, 1)  # value in A
                 else:
-                    self.current = 0.0
+                    self.current = None
 
         # Deprecated: not used by the plugin anymore, will be removed in a future version
         def get_switch_power(self):
@@ -3971,10 +3971,10 @@ class FritzHome:
             switch_element = node.find('switch')
 
             if switch_element is not None:
-                self.switch_state = get_node_value_as_int_as_bool(switch_element, 'state')
-                self.switch_mode = get_node_value(switch_element, 'mode')
-                self.lock = get_node_value_as_int_as_bool(switch_element, 'lock')
-                self.device_lock = get_node_value_as_int_as_bool(switch_element, 'devicelock')
+                self.switch_state = get_optional_node_value_as_int_as_bool(switch_element, 'state')
+                self.switch_mode = get_node_value(switch_element, 'mode') or None
+                self.lock = get_optional_node_value_as_int_as_bool(switch_element, 'lock')
+                self.device_lock = get_optional_node_value_as_int_as_bool(switch_element, 'devicelock')
 
         def get_switch_state(self):
             """Get the switch state."""
@@ -4058,24 +4058,26 @@ class FritzHome:
 
         def _update_hkr_from_node(self, node):
             hkr_element = node.find('hkr')
-            if hkr_element is not None:
-                self.current_temperature = get_temp_from_node(hkr_element, 'tist')
-                self.target_temperature = get_temp_from_node(hkr_element, 'tsoll')
-                self.temperature_comfort = get_temp_from_node(hkr_element, 'komfort')
-                self.temperature_reduced = get_temp_from_node(hkr_element, 'absenk')
-                self.battery_low = get_node_value_as_int_as_bool(hkr_element, 'batterylow')
-                self.battery_level = get_node_value_as_int(hkr_element, 'battery')
-                self.window_open = get_node_value_as_int_as_bool(hkr_element, 'windowopenactiv')
-                self.windowopenactiveendtime = get_node_value_as_int(hkr_element, 'windowopenactiveendtime')
-                self.hkr_boost = get_node_value_as_int_as_bool(hkr_element, 'boostactive')
-                self.boostactiveendtime = get_node_value_as_int(hkr_element, 'boostactiveendtime')
-                self.adaptiveHeatingActive = get_node_value_as_int_as_bool(hkr_element, 'adaptiveHeatingActive')
-                self.adaptiveHeatingRunning = get_node_value_as_int(hkr_element, 'adaptiveHeatingRunning')
-                self.holiday_active = get_node_value_as_int_as_bool(hkr_element, 'holidayactive')
-                self.summer_active = get_node_value_as_int_as_bool(hkr_element, 'summeractive')
-                self.lock = get_node_value_as_int_as_bool(hkr_element, 'lock')
-                self.device_lock = get_node_value_as_int_as_bool(hkr_element, 'devicelock')
-                self.errorcode = get_node_value_as_int(hkr_element, 'errorcode')
+            if hkr_element is None:
+                return
+
+            self.current_temperature = get_temp_from_node(hkr_element, 'tist')
+            self.target_temperature = get_temp_from_node(hkr_element, 'tsoll')
+            self.temperature_comfort = get_temp_from_node(hkr_element, 'komfort')
+            self.temperature_reduced = get_temp_from_node(hkr_element, 'absenk')
+            self.battery_low = get_optional_node_value_as_int_as_bool(hkr_element, 'batterylow')
+            self.battery_level = get_optional_node_value_as_int(hkr_element, 'battery')
+            self.window_open = get_optional_node_value_as_int_as_bool(hkr_element, 'windowopenactiv')
+            self.windowopenactiveendtime = get_optional_node_value_as_int(hkr_element, 'windowopenactiveendtime')
+            self.hkr_boost = get_optional_node_value_as_int_as_bool(hkr_element, 'boostactive')
+            self.boostactiveendtime = get_optional_node_value_as_int(hkr_element, 'boostactiveendtime')
+            self.adaptiveHeatingActive = get_optional_node_value_as_int_as_bool(hkr_element, 'adaptiveHeatingActive')
+            self.adaptiveHeatingRunning = get_optional_node_value_as_int(hkr_element, 'adaptiveHeatingRunning')
+            self.holiday_active = get_optional_node_value_as_int_as_bool(hkr_element, 'holidayactive')
+            self.summer_active = get_optional_node_value_as_int_as_bool(hkr_element, 'summeractive')
+            self.lock = get_optional_node_value_as_int_as_bool(hkr_element, 'lock')
+            self.device_lock = get_optional_node_value_as_int_as_bool(hkr_element, 'devicelock')
+            self.errorcode = get_optional_node_value_as_int(hkr_element, 'errorcode')
 
             nextchange_element = hkr_element.find('nextchange')
             if nextchange_element:
@@ -5443,19 +5445,28 @@ def get_node_value_as_int_as_bool(elem, node) -> bool:
     return bool(value)
 
 
-def get_temp_from_node(elem, node) -> float:
-    value = get_node_value_as_int(elem, node)
-    return float(value) / 2
+def get_optional_node_value_as_int_as_bool(elem, node) -> Union[bool, None]:
+    """Return the value or None, if it is not contained or empty"""
+    value = get_optional_node_value_as_int(elem, node)
+    return None if value is None else bool(value)
 
 
-def get_node_value_as_float_1000(elem, node) -> float:
-    value = get_node_value_as_int(elem, node)
-    return float(value) / 1000
+def get_temp_from_node(elem, node) -> Union[float, None]:
+    """Return the temperature of a thermostat value or None, if it is not contained or empty"""
+    value = get_optional_node_value_as_int(elem, node)
+    return None if value is None else value / 2
 
 
-def get_node_value_as_float_10(elem, node) -> float:
-    value = get_node_value_as_int(elem, node)
-    return float(value) / 10
+def get_node_value_as_float_1000(elem, node) -> Union[float, None]:
+    """Return the value divided by 1000 or None, if it is not contained or empty"""
+    value = get_optional_node_value_as_int(elem, node)
+    return None if value is None else value / 1000
+
+
+def get_node_value_as_float_10(elem, node) -> Union[float, None]:
+    """Return the value divided by 10 or None, if it is not contained or empty"""
+    value = get_optional_node_value_as_int(elem, node)
+    return None if value is None else value / 10
 
 
 def lxml_element_to_dict(node):
