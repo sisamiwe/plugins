@@ -89,7 +89,7 @@ class TestEvents(unittest.TestCase):
                 self.assertEqual(self.get_values(f'last_number_{direction}'), [call_from])
                 self.assertEqual(self.get_values(f'last_called_number_{direction}'), [call_to])
                 durations = self.get_values(f'call_duration_{direction}')
-                self.assertEqual(durations[0], 0)
+                self.assertEqual((durations[0], durations[-1]), (0, 5), 'the device reports the exact duration')
                 self.assertEqual((monitor._calls, monitor._connected, monitor._counters), ({}, {}, {}))
 
     def test_trigger_and_filter(self):
@@ -152,6 +152,7 @@ class TestEvents(unittest.TestCase):
         self.feed(monitor, 'DISCONNECT;0;60;')
         self.assertEqual(self.get_values('is_call_incoming')[-1], False)
         self.assertEqual(self.get_values('call_event_incoming')[-1], 'disconnect')
+        self.assertEqual(self.get_values('call_duration_incoming')[-1], 60)
         self.assertEqual(monitor._counters, {})
 
     def test_duration_of_first_call_continues_after_the_second_one(self):
@@ -167,6 +168,7 @@ class TestEvents(unittest.TestCase):
     def test_first_call_ends_while_second_one_rings(self):
         monitor = self.create_waiting_monitor()
         self.feed(monitor, 'DISCONNECT;0;30;')
+        self.assertEqual(self.get_values('call_duration_incoming')[-1], 30)
         self.assertEqual(self.get_values('is_call_incoming'), [True, True])
         self.assertEqual(self.get_values('call_event_incoming')[-1], 'ring')
 

@@ -5459,9 +5459,9 @@ class Callmonitor:
             self._listen_active = True
             self.logger.info('CallMonitor connection restored')
 
-            # the end of the current calls may have been missed, so handle them as ended
+            # the end of the current calls may have been missed, so handle them as ended; their duration is unknown
             for call_id in list(self._calls):
-                self._parse_line(f';DISCONNECT;{call_id};0;')
+                self._parse_line(f';DISCONNECT;{call_id};;')
             self._ignored_calls.clear()
             return True
         return False
@@ -5588,6 +5588,9 @@ class Callmonitor:
         if counter:
             stop, thread = counter
             stop.set()
+            # do not let the counter overwrite a value, which is set afterwards
+            if thread is not threading.current_thread() and thread.is_alive():
+                thread.join(1)
             self.logger.debug(f'Counter {direction} - STOPPED')
 
     def _count_duration(self, direction: str, start: float, stop: threading.Event):
@@ -5622,7 +5625,7 @@ class Callmonitor:
             elif lines[1] == 'CONNECT':
                 self._trigger('', '', lines[0], lines[2], lines[1], lines[3])
             elif lines[1] == 'DISCONNECT':
-                self._trigger('', '', '', lines[2], lines[1], '')
+                self._trigger('', '', '', lines[2], lines[1], '', lines[3])
         except Exception as e:
             self.logger.error(f'MonitoringService: {type(e).__name__} while handling Callmonitor response: {e}')
             self.logger.error(f'Callmonitor response: {lines}')
@@ -5635,7 +5638,7 @@ class Callmonitor:
             self.logger.warning(f'MonitoringService: phone book not available: {type(e).__name__}')
             return phone_number
 
-    def _trigger(self, call_from: str, call_to: str, dt: str, callid: str, event: str, branch: str):
+    def _trigger(self, call_from: str, call_to: str, dt: str, callid: str, event: str, branch: str, duration: str = ''):
         """
         Triggers the event: sets item values and looks up numbers in the phone book.
         """
@@ -5667,7 +5670,7 @@ class Callmonitor:
             self._handle_new_call('outgoing', call_from, call_to, dt, callid, event)
 
         elif callid in self._calls:
-            self._handle_current_call(callid, event)
+            self._handle_current_call(callid, event, duration)
 
     def _set_trigger_items(self, call_from: str, call_to: str):
         """Set the trigger items matching both numbers of an incoming call, reset the other ones"""
@@ -5702,7 +5705,7 @@ class Callmonitor:
         connected = [callid for callid in self._connected if self._calls.get(callid) == direction]
         return max(connected, key=self._connected.__getitem__, default=None)
 
-    def _handle_current_call(self, callid: str, event: str):
+    def _handle_current_call(self, callid: str, event: str, duration: str):
         """Handle CONNECT and DISCONNECT of a current call"""
         direction = self._calls[callid]
         if event == 'CONNECT':
@@ -5719,6 +5722,8 @@ class Callmonitor:
             self._stop_counter(direction)
             if remaining:
                 self._start_counter(direction, self._connected[remaining])
+            elif duration.isdigit():  # exact duration by the device
+                self._set_items({f'call_duration_{direction}': int(duration)})
 
         # there can be another call of this direction, e.g. with call waiting
         if remaining:
