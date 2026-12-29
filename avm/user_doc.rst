@@ -169,24 +169,15 @@ Der Parameter ``avm_home_automation`` ist veraltet. ``avm_home_automation: true`
 ausgewertet, wenn ``avm_smarthome`` nicht gesetzt ist.
 
 
-Smart Home REST API
--------------------
+Rollläden, Vorlagen und Routinen
+--------------------------------
 
-- Welche Attribute die REST API unterstützt, steht unter :doc:`/plugins_doc/config/avm`. Einige gibt es nur dort, bspw.
-  ``illuminance``, ``alert_type`` oder ``blind_action``.
-- Mit ``REST+AHA`` wird zusätzlich das AHA-HTTP-Interface abgefragt, wenn ein Item ein Attribut nutzt, das es nur dort gibt,
-  oder die REST API für ein Gerät keinen Wert liefert. Ist die REST API nicht verfügbar (bspw. älteres FRITZ!OS), wird
-  stattdessen das AHA-HTTP-Interface genutzt. Items mit Attributen, die es nur über die REST API gibt, behalten in dieser Zeit
-  ihren Wert.
-- Mit ``REST`` werden Items mit Attributen, die es nur über AHA gibt, ignoriert und im Log gemeldet. Das betrifft auch einzelne
-  Items aus den structs, bspw. ``device_id`` in ``smarthome_general``. Ist die REST API nicht verfügbar, behalten alle Items
-  ihren Wert.
-- Lehnt die FRITZ!Box die Abfrage ab, erfolgt der nächste Versuch nach 10 Minuten.
-- Die REST API kennt Helligkeit und Höhe nur in Prozent. ``level`` (0-255) wird umgerechnet und kann daher nach dem Setzen
-  geringfügig vom gesetzten Wert abweichen.
-- Vorlagen und Szenarien werden mit ``template_apply``, Routinen mit ``trigger_enabled`` gesteuert. Als ``avm_ain`` wird die
-  Kennung (UID) angegeben, die im WebIF im Reiter "AVM Smarthome Devices" steht. Damit eine Vorlage mehrmals nacheinander
-  angewendet werden kann, benötigt das Item ``enforce_updates: true`` oder ``autotimer``.
+Vorlagen und Szenarien werden mit ``template_apply``, Routinen mit ``trigger_enabled`` gesteuert. Als ``avm_ain`` wird die
+Kennung (UID) angegeben, die im WebIF im Reiter "AVM Smarthome Devices" steht. Damit eine Vorlage mehrmals nacheinander
+angewendet werden kann, benötigt das Item ``enforce_updates: true`` oder ``autotimer``.
+
+Rollläden werden mit ``blind_action`` gefahren. Nur die REST API liefert dabei die zuletzt gemeldete Aktion zurück, über
+das AHA-HTTP-Interface kann der Wert nur gesetzt werden.
 
 Beispiel:
 
@@ -207,6 +198,30 @@ Beispiel:
             type: bool
             avm_data_type: trigger_enabled
             avm_ain: trg9D4BAB-3FC9C824E
+
+
+Taster
+------
+
+``last_button_time`` liefert den Zeitpunkt des letzten Tastendrucks. Ein Taster eines Gerätes mit mehreren Tastern hat eine
+eigene AIN. Mit dem AHA-HTTP-Interface liefert die AIN des Gerätes den zuletzt gedrückten seiner Taster.
+
+
+Smart Home REST API
+-------------------
+
+- Welche Attribute die REST API unterstützt, steht unter :doc:`/plugins_doc/config/avm`. Einige gibt es nur dort, bspw.
+  ``illuminance``, ``alert_type`` oder ``thermostat_state``.
+- Mit ``REST+AHA`` wird zusätzlich das AHA-HTTP-Interface abgefragt, wenn ein Item ein Attribut nutzt, das es nur dort gibt,
+  oder die REST API für ein Gerät keinen Wert liefert. Ist die REST API nicht verfügbar (bspw. älteres FRITZ!OS), wird
+  stattdessen das AHA-HTTP-Interface genutzt. Items mit Attributen, die es nur über die REST API gibt, behalten in dieser Zeit
+  ihren Wert.
+- Mit ``REST`` werden Items mit Attributen, die es nur über AHA gibt, ignoriert und im Log gemeldet. Das betrifft auch einzelne
+  Items aus den structs, bspw. ``device_id`` in ``smarthome_general``. Ist die REST API nicht verfügbar, behalten alle Items
+  ihren Wert.
+- Lehnt die FRITZ!Box die Abfrage ab, erfolgt der nächste Versuch nach 10 Minuten.
+- Die REST API kennt Helligkeit und Höhe nur in Prozent. ``level`` (0-255) wird umgerechnet und kann daher nach dem Setzen
+  geringfügig vom gesetzten Wert abweichen.
 
 Im WebIF wird angezeigt, ob die REST API aktiv ist und über welche Schnittstelle der Wert eines Items kommt.
 
@@ -739,8 +754,8 @@ Die Spalte "Quelle" zeigt, über welche Schnittstelle der Wert kommt.
 AVM Smarthome Devices
 ---------------------
 
-Auflistung der mit der Fritzbox verbundenen AVM HomeAutomation Geräte. Bei Verwendung der Smart Home REST API werden auch
-Vorlagen, Szenarien und Routinen mit ihrer Kennung aufgelistet, die als ``avm_ain`` angegeben wird.
+Auflistung der mit der Fritzbox verbundenen AVM HomeAutomation Geräte und Gruppen. Darunter stehen Vorlagen, Szenarien und
+Routinen mit ihrer Kennung, die als ``avm_ain`` angegeben wird.
 
 
 AVM Call Monitor Items

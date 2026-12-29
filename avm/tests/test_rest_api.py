@@ -486,12 +486,12 @@ class TestAvailability(RestTestCase):
         self.assertTrue(self.home.rest_active)
 
     def test_values_of_rest_api_only_are_not_repeated_after_error(self):
-        self.items = [Item('current', SOCKET)]
+        self.items = [Item('outlet_state', SOCKET)]
         self.home.cyclic_item_update()
         self.items[0].config['next_update'] = 0
         self.home.connector.session.request.side_effect = requests.exceptions.ConnectionError
         self.home.cyclic_item_update()
-        self.assertEqual(self.items[0].writes, [0.12])
+        self.assertEqual(self.items[0].writes, ['valid'])
 
     def test_expired_sid_is_renewed_once(self):
         sids = []
@@ -596,7 +596,7 @@ class TestCommands(RestTestCase):
     def test_unknown_template_and_trigger(self):
         self.sent.clear()
         with self.assertLogs(self.home.logger, 'WARNING') as logs:
-            self.assertFalse(self.home.apply_rest_template('tmp1'))
+            self.assertFalse(self.home.apply_template('tmp1'))
             self.assertFalse(self.home.set_trigger_enabled('trg1', True))
         self.assertEqual(len(logs.output), 2)
         self.assertEqual(self.sent, [])
