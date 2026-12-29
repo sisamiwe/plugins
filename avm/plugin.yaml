@@ -392,8 +392,8 @@ item_attributes:
             - 'Letzter angerufener Kontakt [ro, str]'
             - 'Zeitpunkt des letzten ausgehenden Anrufs [ro, str]'
             - 'Status des letzten ausgehenden Anrufs [ro, str]'
-            - 'Nummer des letzten ausgehenden Anrufes [ro, str]'
-            - 'Letzte verwendete Telefonnummer für ausgehenden Anruf [ro, str]'
+            - 'Eigene Nummer des letzten ausgehenden Anrufs [ro, str]'
+            - 'Angerufene Nummer des letzten ausgehenden Anrufs [ro, str]'
             - 'Dauer des eingehenden Anrufs [ro, num]'
             - 'Dauer des ausgehenden Anrufs [ro, num]'
             # tr064: tam
