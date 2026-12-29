@@ -42,9 +42,11 @@ Die Smarthome Funktionen wurden anhand folgender Stände der Beschreibungen umge
 
 Nicht alle Möglichkeiten dieser Beschreibungen sind umgesetzt. Es fehlen:
 
-- bei beiden Schnittstellen: Geräte, Gruppen, Vorlagen und Routinen anlegen, ändern, umbenennen oder löschen,
-  Zeitschaltungen, die Anmeldung neuer Geräte sowie Farben aus der Farbpalette der FRITZ!Box
-- Smart Home REST API: Geofencing
+- bei beiden Schnittstellen: Geräte, Gruppen und Vorlagen umbenennen, die Anmeldung neuer Geräte sowie die Auswahl von
+  Farben aus der Farbpalette der FRITZ!Box über Items
+- AHA-HTTP-Interface: Farbvorlagen anlegen und die Metadaten von Vorlagen ändern
+- Smart Home REST API: Gruppen, Vorlagen und Routinen anlegen, Geräte, Gruppen, Vorlagen und Routinen ändern oder löschen,
+  Zeitschaltungen und Geofencing
 
 
 Unterstützung erhält man im Forum unter: https://knx-user-forum.de/forum/supportforen/smarthome-py/934835-avm-plugin
