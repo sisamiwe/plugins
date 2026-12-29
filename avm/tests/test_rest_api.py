@@ -16,6 +16,7 @@ from plugins.avm import (
     SMARTHOME_REST_ATTRIBUTES,
     SMARTHOME_REST_ONLY_ATTRIBUTES,
     SMARTHOME_RW_ATTRIBUTES,
+    SMARTHOME_STATS_ATTRIBUTES,
     SMARTHOME_WO_ATTRIBUTES,
     FritzBoxConnector,
     FritzHome,
@@ -345,9 +346,10 @@ class TestValues(RestTestCase):
         delivered = set().union(*self.home._rest_values.values())
         self.assertEqual(
             delivered & set(SMARTHOME_ATTRIBUTES),
-            # a template can be applied, but has no value
+            # a template can be applied, but has no value; statistics are not part of the overview
             {self.home._get_value_name(avm_data_type) for avm_data_type in SMARTHOME_REST_ATTRIBUTES}
-            - {'template_apply'},
+            - {'template_apply'}
+            - set(SMARTHOME_STATS_ATTRIBUTES),
         )
 
     def test_values_of_rest_api_only(self):

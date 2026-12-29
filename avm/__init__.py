@@ -82,7 +82,8 @@ SMARTHOME_WO_ATTRIBUTES = _get_attributes(interface='smarthome', access='wo')
 SMARTHOME_RW_ATTRIBUTES = _get_attributes(interface='smarthome', access='rw')
 SMARTHOME_REST_ATTRIBUTES = [name for name in SMARTHOME_ATTRIBUTES if 'REST' in ATTRIBUTES[name]['api']]
 SMARTHOME_REST_ONLY_ATTRIBUTES = _get_attributes(api=['REST'])
-AHA_STATS_ATTRIBUTES = _get_attributes(interface='smarthome', sub_group='statistics')
+SMARTHOME_STATS_ATTRIBUTES = _get_attributes(interface='smarthome', sub_group='statistics')
+AHA_STATS_ATTRIBUTES = [name for name in SMARTHOME_STATS_ATTRIBUTES if 'AHA' in ATTRIBUTES[name]['api']]
 
 
 def _log_swallowed_error(func, args, error):
@@ -2474,13 +2475,7 @@ class FritzHome:
         update_time = int(time.time())
         self.logger.debug(f'Update of AHA-Device data took {update_time - start_time}s')
 
-        # add device statistics to devices if activated and due
-        if (
-            self.use_device_statistics
-            and (self.last_device_statistics_update + self.device_statistics_min_grid) <= update_time
-        ):
-            self.last_device_statistics_update = update_time
-            self.add_device_statistics_to_devices()
+        self._update_statistics(items, update_time)
 
         # iterate over due items and get data
         for item in items:
@@ -2507,6 +2502,20 @@ class FritzHome:
         self.initial_read_done = True
 
         self.logger.debug(f'Update of {len(items)} AHA-Items took {int(time.time()) - update_time}s')
+
+    def _update_statistics(self, items: list, current_time: int):
+        """
+        Add the statistics to the devices, if activated and due
+
+        :param items: items to be updated
+        :param current_time: timestamp of the update
+        """
+        if (
+            self.use_device_statistics
+            and (self.last_device_statistics_update + self.device_statistics_min_grid) <= current_time
+        ):
+            self.last_device_statistics_update = current_time
+            self.add_device_statistics_to_devices()
 
     def _is_due(self, item, current_time: int, read_all: bool) -> bool:
         """Check, if the item has to be updated"""
@@ -2913,15 +2922,27 @@ class FritzHome:
             if self.device_statistics_min_grid == 0 or grid < self.device_statistics_min_grid:
                 self.device_statistics_min_grid = grid
 
-            # the first value is the newest one, unknown values are represented by '-'
-            monthly = grid == self.STATISTICS_MONTHLY_GRID
-            serie = [
-                [subtract_months(datatime, index) if monthly else datatime - index * grid, to_int(value) / scale]
-                for index, value in enumerate(stats.text.split(','))
-                if value.strip() != '-'
-            ]
-            series[avm_data_type] = serie[::-1]
+            # unknown values are represented by '-'
+            values = [None if value.strip() == '-' else to_int(value) for value in stats.text.split(',')]
+            series[avm_data_type] = self._create_serie(datatime, grid, values, scale)
         return series
+
+    def _create_serie(self, newest_time: int, grid: int, values: list, scale: int) -> list:
+        """
+        Return a serie for smartvisu in ascending order of the timestamps
+
+        :param newest_time: timestamp of the newest value
+        :param grid: seconds between two values
+        :param values: numbers with the newest one first, None for unknown values
+        :param scale: divisor to get the unit of the serie
+        """
+        monthly = grid == self.STATISTICS_MONTHLY_GRID
+        serie = [
+            [subtract_months(newest_time, index) if monthly else newest_time - index * grid, value / scale]
+            for index, value in enumerate(values)
+            if value is not None
+        ]
+        return serie[::-1]
 
     def add_device_statistics_to_devices(self):
         """Add device statistics to the devices, which are used by items for statistics"""
@@ -4557,6 +4578,21 @@ class FritzHomeRest(FritzHome):
     TEMPLATES_ROUTE = f'{OVERVIEW_ROUTE}/templates'
     TRIGGERS_ROUTE = f'{OVERVIEW_ROUTE}/triggers'
 
+    # element, period and scale of the statistics of a unit by avm_data_type
+    REST_STATISTICS = {
+        'statistics_temp': ('temperatures', 'day', 1),  # raw value in °C
+        'statistics_hum': ('humidities', 'day', 1),  # raw value in percent
+        'statistics_voltage': ('voltages', 'hour', 1000),  # raw value in mV
+        'statistics_power': ('powers', 'hour', 1000),  # raw value in mW
+        'statistics_energy': ('energies', 'twoYears', 1),  # raw value in Wh, monthly values
+        'statistics_energy_daily': ('energies', 'month', 1),  # raw value in Wh, daily values
+        'statistics_energy_24h': ('energies', 'day', 1),  # raw value in Wh, values of 15 minutes
+        'statistics_energy_week': ('energies', 'week', 1),  # raw value in Wh, values of 6 hours
+    }
+
+    # maximum time in seconds between two requests of the statistics, as the newest value of the long terms grows
+    STATISTICS_MAX_AGE = 3600
+
     # waiting time in seconds before the next try, if the device refuses the request (e.g. not supported or missing rights)
     RETRY_DELAY = 600
 
@@ -4585,6 +4621,8 @@ class FritzHomeRest(FritzHome):
         self._rest_values: Dict[str, dict] = {}  # values of the last overview by ain and avm_data_type
         self._ains_requested_by_aha: set = set()
         self._next_rest_try = 0.0
+        self._rest_statistics: Dict[str, dict] = {}  # series by ain and avm_data_type
+        self._next_statistics_request: Dict[str, int] = {}  # timestamp by ain
 
     # item-related methods
 
@@ -4601,6 +4639,8 @@ class FritzHomeRest(FritzHome):
         return 'REST' if avm_data_type in self._rest_values.get(item_config['index'], {}) else 'AHA'
 
     def _get_item_value(self, ain: str, avm_data_type: str):
+        if self._is_rest_statistics(avm_data_type):
+            return self._rest_statistics.get(ain, {}).get(avm_data_type)
         value = self._rest_values.get(ain, {}).get(avm_data_type)
         # values of a former response must not be used, if the REST API is not available
         if (
@@ -4728,6 +4768,80 @@ class FritzHomeRest(FritzHome):
         self._rest_values = {}
         self.rest_templates = {}
         self.rest_triggers = {}
+        self._rest_statistics = {}
+        self._next_statistics_request = {}
+
+    # statistics-related methods
+
+    def _is_rest_statistics(self, avm_data_type: str) -> bool:
+        """Return, if the statistics are read by the REST API; the AHA-HTTP Interface is preferred, if it has them"""
+        return avm_data_type in self.REST_STATISTICS and (
+            avm_data_type in SMARTHOME_REST_ONLY_ATTRIBUTES or not self.aha_enabled
+        )
+
+    def _update_statistics(self, items: list, current_time: int):
+        """
+        Request the statistics of the units, which are needed by the items and due
+
+        :param items: items to be updated
+        :param current_time: timestamp of the update
+        """
+        if self.aha_enabled:
+            super()._update_statistics(items, current_time)
+        if not self.rest_active:
+            return
+
+        item_configs = [self._plugin_instance.get_item_config(item) for item in items]
+        ains = {config['index'] for config in item_configs if self._is_rest_statistics(config['avm_data_type'])}
+        for ain in ains:
+            if current_time >= self._next_statistics_request.get(ain, 0):
+                self._request_statistics(ain, current_time)
+
+    def _request_statistics(self, ain: str, current_time: int):
+        """
+        Read the statistics of a unit; they are not part of the overview
+
+        :param ain: ain of the unit
+        :param current_time: timestamp of the request, which is used for the newest values
+        """
+        unit = self._units.get(ain)
+        if unit is None:
+            return
+
+        try:
+            response = self._rest_request('GET', f'{self.UNITS_ROUTE}/{quote(unit.get("UID") or ain, safe="")}')
+            statistics = response.json().get('statistics') or {}
+        except (
+            FritzAuthorizationError,
+            FritzHttpTimeoutError,
+            FritzHttpInterfaceError,
+            FritzHttpRequestError,
+            ValueError,
+            AttributeError,
+        ) as e:
+            self.logger.warning(f"Error '{e}' occurred during requesting statistics of '{ain}'")
+            statistics = {}
+
+        series = {}
+        grids = {}
+        for avm_data_type, (element, period, scale) in self.REST_STATISTICS.items():
+            entry = next((entry for entry in statistics.get(element) or [] if entry.get('period') == period), {})
+            grid = entry.get('interval')
+            if entry.get('statisticsState') != 'valid' or not grid:
+                continue
+            grids[avm_data_type] = grid
+            series[avm_data_type] = self._create_serie(current_time, grid, entry.get('values') or [], scale)
+        self._rest_statistics[ain] = series
+
+        # next request according to the finest grid used by items of the unit
+        item_configs = [self._plugin_instance.get_item_config(item) for item in self.item_list()]
+        used = [
+            grids[config['avm_data_type']]
+            for config in item_configs
+            if config['index'] == ain and config['avm_data_type'] in grids
+        ]
+        delay = min(used, default=self.RETRY_DELAY)
+        self._next_statistics_request[ain] = current_time + min(delay, self.STATISTICS_MAX_AGE)
 
     # device-related methods
 

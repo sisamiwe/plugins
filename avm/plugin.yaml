@@ -329,6 +329,8 @@ item_attributes:
             - statistics_power
             - statistics_energy
             - statistics_energy_daily
+            - statistics_energy_24h
+            - statistics_energy_week
             - unit_type
             - update_available
             # smarthome: hkr
@@ -526,12 +528,14 @@ item_attributes:
             - 'automatische Zeitschaltung oder manuell fahren [ro, str, AHA]'
             - 'ist die Endlage für das Rollo konfiguriert [ro, bool, AHA/REST]'
             # smarthome: device
-            - 'Wertestatistik für Temperatur [ro, list, AHA]'
-            - 'Wertestatistik für Feuchtigkeit [ro, list, AHA]'
-            - 'Wertestatistik für Spannung [ro, list, AHA]'
-            - 'Wertestatistik für Leistung [ro, list, AHA]'
-            - 'Wertestatistik für Energie in Wh (Monatswerte) [ro, list, AHA]'
-            - 'Wertestatistik für Energie in Wh (Tageswerte) [ro, list, AHA]'
+            - 'Wertestatistik für Temperatur [ro, list, AHA/REST]'
+            - 'Wertestatistik für Feuchtigkeit [ro, list, AHA/REST]'
+            - 'Wertestatistik für Spannung [ro, list, AHA/REST]'
+            - 'Wertestatistik für Leistung [ro, list, AHA/REST]'
+            - 'Wertestatistik für Energie in Wh (Monatswerte; AHA 12, REST API 24 Monate) [ro, list, AHA/REST]'
+            - 'Wertestatistik für Energie in Wh (Tageswerte) [ro, list, AHA/REST]'
+            - 'Wertestatistik für Energie in Wh (letzte 24 Stunden in 15 Minuten Werten) [ro, list, REST]'
+            - 'Wertestatistik für Energie in Wh (letzte 7 Tage in 6 Stunden Werten) [ro, list, REST]'
             - 'Art der Einheit, z.B. avmPlugSocket, avmThermostat oder windowOpenCloseDetector [ro, str, REST]'
             - 'Update der Firmware des Gerätes verfügbar [ro, bool, REST]'
             # smarthome: hkr

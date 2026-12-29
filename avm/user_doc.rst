@@ -44,8 +44,8 @@ Nicht alle Möglichkeiten dieser Beschreibungen sind umgesetzt. Es fehlen:
 
 - bei beiden Schnittstellen: Geräte, Gruppen, Vorlagen und Routinen anlegen, ändern, umbenennen oder löschen,
   Zeitschaltungen, die Anmeldung neuer Geräte sowie Farben aus der Farbpalette der FRITZ!Box
-- Smart Home REST API: Statistiken (nur über AHA), der gesperrte Temperaturbereich der Heizkörperregler, Geofencing
-  sowie Zusatzinformationen wie Gerätekategorie, Stromkosten oder CO2-Werte
+- Smart Home REST API: der gesperrte Temperaturbereich der Heizkörperregler, Geofencing sowie Zusatzinformationen wie
+  Gerätekategorie, Stromkosten oder CO2-Werte
 
 
 Unterstützung erhält man im Forum unter: https://knx-user-forum.de/forum/supportforen/smarthome-py/934835-avm-plugin
@@ -217,6 +217,24 @@ Taster
 
 ``last_button_time`` liefert den Zeitpunkt des letzten Tastendrucks. Ein Taster eines Gerätes mit mehreren Tastern hat eine
 eigene AIN. Mit dem AHA-HTTP-Interface liefert die AIN des Gerätes den zuletzt gedrückten seiner Taster.
+
+
+Statistiken
+-----------
+
+Die Items mit den ``statistics_*`` Attributen erhalten eine Liste von ``[Zeitstempel, Wert]`` Paaren in aufsteigender
+Reihenfolge, die bspw. in smartVISU als Serie dargestellt werden kann.
+
+- Mit ``AHA`` und ``REST+AHA`` kommen die Statistiken vom AHA-HTTP-Interface. Nur ``statistics_energy_24h`` (letzte
+  24 Stunden) und ``statistics_energy_week`` (letzte 7 Tage) gibt es ausschließlich über die REST API.
+- Mit ``REST`` kommen alle Statistiken von der REST API. Die Monatswerte von ``statistics_energy`` reichen dort 24 statt
+  12 Monate zurück.
+- Die REST API liefert die Statistiken nicht mit der Übersicht, sondern nur mit einer eigenen Abfrage je Gerät. Abgefragt
+  werden nur Geräte, für die es ein solches Item gibt, erneut im Raster der feinsten genutzten Statistik, spätestens nach
+  einer Stunde. Bei manchen Geräten (bspw. Steckdosen) löst die Abfrage eine Funkabfrage durch die FRITZ!Box aus.
+- Die REST API liefert keinen Zeitpunkt der Werte. Als Zeitpunkt des neuesten Wertes wird der Zeitpunkt der Abfrage
+  verwendet, die älteren folgen im Abstand des Rasters. Jeder Zeitstempel liegt damit in dem Zeitraum, für den der Wert
+  gilt, nennt aber nicht dessen Beginn (bspw. nicht Mitternacht bei Tageswerten).
 
 
 Smart Home REST API
