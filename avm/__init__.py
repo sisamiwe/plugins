@@ -2769,22 +2769,25 @@ class FritzHome:
                 self._devices[device.ain] = device
         return True
 
-    def _get_listinfo_elements(self, entity_type):
+    def _get_listinfo_elements(self, entity_type, tags: Union[tuple, None] = None):
         """
         Get the DOM elements for the entity list.
+
+        :param entity_type: type of the list to be requested
+        :param tags: tags of the elements to be returned, if they differ from the entity type
         """
         result = self.aha_request(f'get{entity_type}listinfos')
         if isinstance(result, ElementTree.Element):
-            return result.findall(entity_type)
+            return [element for element in result if element.tag in (tags or (entity_type,))]
         if result:
             self.logger.error(f'Unexpected list response type: {type(result).__name__}.')
         return None
 
     def get_device_elements(self):
         """
-        Get the DOM elements for the device list.
+        Get the DOM elements of all devices and groups.
         """
-        return self._get_listinfo_elements('device')
+        return self._get_listinfo_elements('device', ('device', 'group'))
 
     # Deprecated: not used by the plugin anymore, will be removed in a future version
     def get_device_element(self, ain: str):
