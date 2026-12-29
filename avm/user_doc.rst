@@ -44,8 +44,7 @@ Nicht alle Möglichkeiten dieser Beschreibungen sind umgesetzt. Es fehlen:
 
 - bei beiden Schnittstellen: Geräte, Gruppen, Vorlagen und Routinen anlegen, ändern, umbenennen oder löschen,
   Zeitschaltungen, die Anmeldung neuer Geräte sowie Farben aus der Farbpalette der FRITZ!Box
-- Smart Home REST API: der gesperrte Temperaturbereich der Heizkörperregler, Geofencing sowie Zusatzinformationen wie
-  Gerätekategorie, Stromkosten oder CO2-Werte
+- Smart Home REST API: Geofencing
 
 
 Unterstützung erhält man im Forum unter: https://knx-user-forum.de/forum/supportforen/smarthome-py/934835-avm-plugin
@@ -242,6 +241,8 @@ Smart Home REST API
 
 - Welche Attribute die REST API unterstützt, steht unter :doc:`/plugins_doc/config/avm`. Einige gibt es nur dort, bspw.
   ``illuminance``, ``alert_type`` oder ``thermostat_state``.
+- ``electricity_rate`` und ``co2_emission`` sind die in der FRITZ!Box hinterlegten Werte je kWh, keine berechneten Kosten.
+  Sie werden für die AIN eines Gerätes mit Energiemessung geliefert.
 - Mit ``REST+AHA`` wird zusätzlich das AHA-HTTP-Interface abgefragt, wenn ein Item ein Attribut nutzt, das es nur dort gibt,
   oder die REST API für ein Gerät keinen Wert liefert. Ist die REST API nicht verfügbar (bspw. älteres FRITZ!OS), wird
   stattdessen das AHA-HTTP-Interface genutzt. Items mit Attributen, die es nur über die REST API gibt, behalten in dieser Zeit

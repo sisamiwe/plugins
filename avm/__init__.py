@@ -4854,6 +4854,12 @@ class FritzHomeRest(FritzHome):
             return super().update_devices() if self.aha_enabled else False
 
         devices = {device['UID']: device for device in overview.get('devices') or [] if device.get('UID')}
+        # groups are represented by a unit, but have no device
+        group_categories = {
+            group.get('unitUid') or group.get('UID'): group.get('groupCategory')
+            for group in overview.get('groups') or []
+        }
+        energy_key_figures = (overview.get('globals') or {}).get('energyKeyFigures')
         units = {}
         values = {}
         # some devices have an own ain in addition to their units
@@ -4864,7 +4870,10 @@ class FritzHomeRest(FritzHome):
             if ain:
                 device = devices.get(unit.get('deviceUid') or unit.get('parentUid'), {})
                 units[ain] = unit
-                values[ain] = self._get_device_values(device) | self._get_unit_values(unit)
+                values[ain] = self._get_device_values(device) | self._get_unit_values(unit, energy_key_figures)
+                category = group_categories.get(unit.get('UID'))
+                if category:
+                    values[ain]['product_category'] = category
 
         # templates, scenarios and triggers are no devices, so their values are not part of the device objects
         self.rest_templates = {entry['UID']: entry for entry in overview.get('templates') or [] if entry.get('UID')}
@@ -4930,6 +4939,7 @@ class FritzHomeRest(FritzHome):
             'device_name': device.get('name'),
             'manufacturer': device.get('manufacturer'),
             'product_name': device.get('productName'),
+            'product_category': device.get('productCategory'),
             'fw_version': device.get('firmwareVersion'),
             'connected': device.get('isConnected'),
             'battery_low': device.get('isBatteryLow'),
@@ -4939,8 +4949,13 @@ class FritzHomeRest(FritzHome):
             values['battery_level'] = device.get('batteryValue')
         return {name: value for name, value in values.items() if value is not None}
 
-    def _get_unit_values(self, unit: dict) -> dict:
-        """Transform a unit of the REST API to values by avm_data_type in the units of the AHA-HTTP Interface"""
+    def _get_unit_values(self, unit: dict, energy_key_figures: Union[dict, None] = None) -> dict:
+        """
+        Transform a unit of the REST API to values by avm_data_type in the units of the AHA-HTTP Interface
+
+        :param unit: unit of the overview
+        :param energy_key_figures: global electricity rate and CO2 emission
+        """
 
         # values of an interface can be outdated or default values, if its state is not valid
         interfaces = {
@@ -4954,6 +4969,7 @@ class FritzHomeRest(FritzHome):
         window_open = thermostat.get('windowOpenMode') or {}
         boost = thermostat.get('boost') or {}
         next_change = thermostat.get('nextChange') or {}
+        temperature_range = thermostat.get('temperatureRangeLock') or {}
         alert = interfaces.get('alertInterface', {})
         blind = interfaces.get('blindInterface', {})
         connected = unit.get('isConnected')
@@ -4980,6 +4996,12 @@ class FritzHomeRest(FritzHome):
             'holiday_active': thermostat.get('isHolidayActive'),
             'summer_active': thermostat.get('isSummertimeActive'),
             'thermostat_state': thermostat.get('thermostatState'),
+            # the specification names the state differently for the overview and in the examples
+            'temperature_lock': temperature_range.get(
+                'isTemperatureLock', temperature_range.get('temperatureLockEnabled')
+            ),
+            'temperature_lock_min': self._get_mode_temperature(temperature_range.get('minimum')),
+            'temperature_lock_max': self._get_mode_temperature(temperature_range.get('maximum')),
             'adaptive_heating_active': thermostat.get('isAdaptiveActive', thermostat.get('isAdaptiveRunning')),
             'next_change_time': next_change.get('changeTime'),
             'next_change_temperature': self._get_mode_temperature(next_change.get('temperatureChange')),
@@ -5002,6 +5024,13 @@ class FritzHomeRest(FritzHome):
         smartmeter_state = (all_interfaces.get('smartmeterInterface') or {}).get('smartmeterState')
         if smartmeter_state is not None:
             values['smartmeter_state'] = ', '.join(smartmeter_state)
+
+        # global settings, which are reported for the meters
+        meter = all_interfaces.get('multimeterInterface')
+        if meter is not None:
+            figures = meter.get('energyKeyFigures') or energy_key_figures or {}
+            values['electricity_rate'] = figures.get('electricityRate')
+            values['co2_emission'] = figures.get('co2emmissions')  # spelled like this by the REST API
 
         alerts = [entry for entry in alert.get('alerts', alert.get('alert')) or [] if entry != 'unknown']
         if alerts:
