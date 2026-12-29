@@ -165,6 +165,22 @@ aktualisiert. Ist das Item bereits beim Start von SmartHomeNG ``True``, bspw. du
 aufgebaut.
 
 
+Anrufmonitor
+------------
+
+- Ein Item vom ``avm_data_type`` ``monitor_trigger`` wird gesetzt, wenn ein Anruf der Nummer ``avm_incoming_allowed``
+  auf der eigenen Nummer ``avm_target_number`` eingeht. Beide Nummern werden so angegeben, wie die FRITZ!Box sie meldet,
+  und **in Anführungszeichen**. Ohne diese liest SmartHomeNG eine Zahl, führende ``0`` und ``+`` gehen verloren.
+
+.. code-block:: yaml
+
+    tuerklingel:
+        type: bool
+        avm_data_type: monitor_trigger
+        avm_incoming_allowed: '0891234567'
+        avm_target_number: '987654'
+
+
 Smarthome Geräte
 ----------------
 
