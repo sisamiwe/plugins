@@ -445,7 +445,7 @@ item_attributes:
             - 'Erreichbarkeit des Gerätes: local, remote oder offline (Muss Child von "network_device" sein) [ro, str]'
             - 'Verbindungsstatus (Muss Child von "network_device" sein) [ro, bool]'
             - 'Host aktiv? (Muss Child von "network_device" sein) [ro, bool]'
-            - 'Informationen zum Host (Muss Child von "network_device" sein) [ro, str]'
+            - 'Informationen zum Host (Muss Child von "network_device" sein) [ro, dict]'
             # tr064: deflection
             - 'Anzahl der eingestellten Rufumleitungen [ro, num]'
             - 'Details zu allen Rufumleitung (als dict) [ro, dict]'

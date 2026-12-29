@@ -1405,6 +1405,10 @@ class FritzDevice:
         elif avm_data_type == 'aha_device':
             # keep error codes and missing values, they must not be taken for OFF
             data = {'ON': True, 'OFF': False}.get(data, data)
+        elif avm_data_type == 'host_info':
+            # same form as the result of get_host_details(); the response does not contain the requested address
+            if isinstance(data, dict):
+                data = self._convert_host_entry(data, index)
 
         # return result
         return data
@@ -2023,7 +2027,7 @@ class FritzDevice:
         :return: Dict host data: name, interface_type, ip_address, address_source, mac_address, is_active, lease_time_remaining
         """
         # host_info = self.client.LANDevice.Hosts.GetGenericHostEntry(NewIndex=index)
-        host_info = self._poll_fritz_device('host_info', index, enforce_read=True)
+        host_info = self._poll_fritz_device('host_by_index', index, enforce_read=True)
 
         if host_info is None:
             return
@@ -2033,16 +2037,20 @@ class FritzDevice:
             )
             return
         elif isinstance(host_info, dict) and len(host_info) == 7:
-            host = {
-                'name': host_info.get('NewHostName'),
-                'interface_type': host_info.get('NewInterfaceType'),
-                'ip_address': host_info.get('NewIPAddress'),
-                'address_source': host_info.get('NewAddressSource'),
-                'mac_address': host_info.get('NewMACAddress'),
-                'is_active': bool(to_int(host_info.get('NewActive'))),
-                'lease_time_remaining': to_int(host_info.get('NewLeaseTimeRemaining')),
-            }
-            return host
+            return self._convert_host_entry(host_info, host_info.get('NewMACAddress'))
+
+    @staticmethod
+    def _convert_host_entry(entry: dict, mac_address: str) -> dict:
+        """Return the response of a host entry as dict of host details"""
+        return {
+            'name': entry.get('NewHostName'),
+            'interface_type': entry.get('NewInterfaceType'),
+            'ip_address': entry.get('NewIPAddress'),
+            'address_source': entry.get('NewAddressSource'),
+            'mac_address': mac_address,
+            'is_active': bool(to_int(entry.get('NewActive'))),
+            'lease_time_remaining': to_int(entry.get('NewLeaseTimeRemaining')),
+        }
 
     def get_hosts_dict(self, only_active: bool = False, enforce_read: bool = True) -> Union[dict, None]:
         """Get all Hosts connected to AVM device as dict

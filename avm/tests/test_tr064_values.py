@@ -368,6 +368,33 @@ class TestValuesAsDeliveredByTheDevice(unittest.TestCase):
         self.device.get_hosts_count = mock.Mock(return_value=503)
         self.assertEqual(self.update('hosts_count'), (True, [503]))
 
+    def test_host_info_of_the_mac_address(self):
+        item = Item(None, avm_mac=self.MAC)
+        index = self.plugin._get_tr064_item_config(item, 'host_info')['index']
+        self.assertEqual(index, self.MAC)
+
+        entry = {'NewIPAddress': '192.168.178.2', 'NewActive': '1', 'NewHostName': 'pc'}
+        self.answer(entry)
+        successful, values = self.update('host_info', index)
+        self.assertEqual(self.actions(), [('client', 'GetSpecificHostEntry')])
+        self.assertEqual(values[0]['mac_address'], self.MAC)
+        self.assertEqual(values[0]['name'], 'pc')
+        self.assertIs(values[0]['is_active'], True)
+
+    def test_host_details_of_an_index(self):
+        names = (
+            'IPAddress',
+            'AddressSource',
+            'LeaseTimeRemaining',
+            'MACAddress',
+            'InterfaceType',
+            'Active',
+            'HostName',
+        )
+        self.answer({f'New{name}': '1' for name in names} | {'NewMACAddress': self.MAC})
+        self.assertEqual(self.device.get_host_details(3)['mac_address'], self.MAC)
+        self.assertEqual(self.actions(), [('client', 'GetGenericHostEntry')])
+
 
 if __name__ == '__main__':
     unittest.main()
