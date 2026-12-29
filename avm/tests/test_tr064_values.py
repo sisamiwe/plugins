@@ -356,6 +356,18 @@ class TestValuesAsDeliveredByTheDevice(unittest.TestCase):
             self.answer({'NewX_AVM_DE_WPSStatus': status, 'NewX_AVM_DE_WPSMode': mode})
             self.assertEqual(self.update('wps_active', 0), (True, [expected]))
 
+    def test_error_codes_are_no_values(self):
+        for avm_data_type in ('serial_number', 'uptime', 'wlanconfig'):
+            # a busy device is no error of the item
+            for code, successful in ((606, False), (599, False), (503, True)):
+                with self.subTest(avm_data_type=avm_data_type, code=code):
+                    self.answer(code)
+                    self.assertEqual(self.update(avm_data_type, 0), (successful, []))
+
+    def test_numbers_counted_by_the_plugin_are_values(self):
+        self.device.get_hosts_count = mock.Mock(return_value=503)
+        self.assertEqual(self.update('hosts_count'), (True, [503]))
+
 
 if __name__ == '__main__':
     unittest.main()

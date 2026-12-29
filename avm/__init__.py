@@ -937,7 +937,9 @@ class FritzDevice:
         402: 'Invalid arguments',
         500: 'Internal Server Error',
         501: 'Action failed',
+        503: 'Service unavailable',
         600: 'Argument invalid',
+        606: 'Action not authorized, check the rights of the user',
         713: 'Invalid array index',
         714: 'No such array entry in array',
         820: 'Internal Error',
@@ -1095,11 +1097,16 @@ class FritzDevice:
     def _read_back(self, avm_data_type: str, index):
         """Read the current value from the device; raises FritzHttpInterfaceError if there is no valid value"""
         data = self._poll_fritz_device(avm_data_type, index, enforce_read=True)
-        if data is None or (isinstance(data, int) and data in self.ERROR_CODES):
+        if data is None or self._is_error_code(avm_data_type, data):
             raise FritzHttpInterfaceError(
                 f'No valid value for {avm_data_type}: {data} {self.ERROR_CODES.get(data, "")}'
             )
         return data
+
+    @staticmethod
+    def _is_error_code(avm_data_type: str, data) -> bool:
+        """Check, if data is the error code of an action; the actions deliver their values as strings"""
+        return avm_data_type in READ_ACTIONS and type(data) is int
 
     def close(self) -> None:
         """Close the HTTP session."""
@@ -1314,11 +1321,12 @@ class FritzDevice:
             )
             return False
 
-        if isinstance(data, int) and data in self.ERROR_CODES:
+        if self._is_error_code(avm_data_type, data):
             self.logger.warning(
-                f"Error {data} '{self.ERROR_CODES.get(data, None)}' occurred during update of item={item} with avm_data_type={avm_data_type} and index={index}. Check item configuration regarding supported/activated function of AVM device. "
+                f"Error {data} '{self.ERROR_CODES.get(data, 'unknown')}' occurred during update of item={item} with avm_data_type={avm_data_type} and index={index}. Check item configuration regarding supported/activated function of AVM device. "
             )
-            return False
+            # a busy device is no error of the item
+            return data == 503
 
         # the item keeps its value, if there is no value, e.g. if the device is not reachable
         if data is not None:
