@@ -109,7 +109,7 @@ SET_ACTIONS = {
     'set_wlan':        ('LANDevice',             'WLANConfiguration', 'SetEnable'),
     'set_wps':         ('LANDevice',             'WLANConfiguration', 'X_AVM_DE_SetWPSEnable'),
     'reboot':          ('InternetGatewayDevice', 'DeviceConfig',      'Reboot'),
-    'wol':             ('LANDevice',             'Hosts',             'X_AVM_DE_GetAutoWakeOnLANByMACAddress'),
+    'wol':             ('LANDevice',             'Hosts',             'X_AVM_DE_WakeOnLANByMACAddress'),
     'reconnect_ppp':   ('WANConnectionDevice',   'WANPPPConnection',  'ForceTermination'),
     'reconnect_ipp':   ('WANConnectionDevice',   'WANIPConnection',   'ForceTermination'),
     'start_call':      ('InternetGatewayDevice', 'X_VoIP',            'X_AVM_DE_DialNumber'),
