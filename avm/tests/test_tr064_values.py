@@ -329,5 +329,33 @@ class TestRequestsPerCycle(TestCyclicUpdate):
                 self.assertEqual(device.get_device_log_from_tr064(), expected)
 
 
+class TestValuesAsDeliveredByTheDevice(unittest.TestCase):
+    """Values of single actions, as they are written to the items"""
+
+    MAC = '00:00:00:00:00:01'
+
+    def setUp(self):
+        self.plugin = create_plugin()
+        self.device = create_device(self.plugin)
+        self.device.client_igd = None
+
+    def answer(self, *responses):
+        self.device._data_cache.clear()
+        self.device._call_action = mock.Mock(side_effect=responses)
+
+    def actions(self):
+        return [(call.args[0], call.args[3]) for call in self.device._call_action.call_args_list]
+
+    def update(self, avm_data_type, index=None):
+        item = Item(None)
+        successful = self.device._update_item_value(item, avm_data_type, index)
+        return successful, [value for value, _ in item.writes]
+
+    def test_wps_is_active_according_to_its_status(self):
+        for status, mode, expected in (('active', 'pbc', True), ('off', 'stop', False)):
+            self.answer({'NewX_AVM_DE_WPSStatus': status, 'NewX_AVM_DE_WPSMode': mode})
+            self.assertEqual(self.update('wps_active', 0), (True, [expected]))
+
+
 if __name__ == '__main__':
     unittest.main()

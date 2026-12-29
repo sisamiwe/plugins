@@ -79,7 +79,7 @@ READ_ACTIONS = {
     'wlan_associates':              ('LANDevice',             'WLANConfiguration',        'GetTotalAssociations',            'NewWLAN',         'NewTotalAssociations'),
     'wps_status':                   ('LANDevice',             'WLANConfiguration',        'X_AVM_DE_GetWPSInfo',             'NewWLAN',         'NewX_AVM_DE_WPSStatus'),
     'wps_mode':                     ('LANDevice',             'WLANConfiguration',        'X_AVM_DE_GetWPSInfo',             'NewWLAN',         'NewX_AVM_DE_WPSMode'),
-    'wps_active':                   ('LANDevice',             'WLANConfiguration',        'X_AVM_DE_GetWPSInfo',             'NewWLAN',         'NewX_AVM_DE_WPSMode'),
+    'wps_active':                   ('LANDevice',             'WLANConfiguration',        'X_AVM_DE_GetWPSInfo',             'NewWLAN',         'NewX_AVM_DE_WPSStatus'),
     'wlandevice_url':               ('LANDevice',             'WLANConfiguration',        'X_AVM_DE_GetWLANDeviceListPath',  'NewWLAN',         'NewX_AVM_DE_WLANDeviceListPath'),
     'device_ip':                    ('LANDevice',             'Hosts',                    'GetSpecificHostEntry',            'NewMACAddress',   'NewIPAddress'),
     'device_connection_type':       ('LANDevice',             'Hosts',                    'GetSpecificHostEntry',            'NewMACAddress',   'NewInterfaceType'),
