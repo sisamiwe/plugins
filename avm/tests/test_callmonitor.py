@@ -42,9 +42,10 @@ class TestEvents(unittest.TestCase):
         monitor.debug_log = False
         monitor._callback = callback
         monitor._call_monitor_incoming_filter = ''
-        monitor._call_ids = {'incoming': None, 'outgoing': None}
-        monitor._stop_events = {}
+        monitor._calls = {}
+        monitor._connected = {}
         monitor._ignored_calls = set()
+        monitor._counters = {}
         return monitor
 
     def get_values(self, avm_data_type):
@@ -87,8 +88,9 @@ class TestEvents(unittest.TestCase):
                 call_from, call_to = numbers[direction]
                 self.assertEqual(self.get_values(f'last_number_{direction}'), [call_from])
                 self.assertEqual(self.get_values(f'last_called_number_{direction}'), [call_to])
-                self.assertEqual(self.get_values(f'call_duration_{direction}')[0], 0)
-                self.assertEqual((monitor._call_ids[direction], monitor._stop_events), (None, {}))
+                durations = self.get_values(f'call_duration_{direction}')
+                self.assertEqual(durations[0], 0)
+                self.assertEqual((monitor._calls, monitor._connected, monitor._counters), ({}, {}, {}))
 
     def test_trigger_and_filter(self):
         monitor = self.create_monitor(monitor_trigger='trigger', is_call_incoming='incoming')
@@ -120,11 +122,53 @@ class TestEvents(unittest.TestCase):
         monitor._call_monitor_incoming_filter = '1234'
         self.feed(monitor, 'RING;0;0891;5678;SIP0;', 'CONNECT;0;10;0891;', 'DISCONNECT;0;5;')
         self.assertEqual({name: self.get_values(name) for name in names}, dict.fromkeys(names, []))
-        self.assertEqual(monitor._ignored_calls, set())
+        self.assertEqual((monitor._calls, monitor._ignored_calls), ({}, set()))
 
         # outgoing calls are not filtered, even with the ID of a former ignored call
         self.feed(monitor, 'CALL;0;10;5678;0891;SIP0;', 'DISCONNECT;0;0;')
         self.assertEqual(self.get_values('call_event'), ['call', 'disconnect'])
+
+    def create_waiting_monitor(self):
+        """Create a call monitor with a connected incoming call and a second one ringing"""
+        names = ('is_call_incoming', 'call_event_incoming', 'call_duration_incoming')
+        monitor = self.create_monitor(**dict.fromkeys(names, 'any'))
+        self.clock = mock.patch('plugins.avm.time.monotonic', return_value=100.0).start()
+        self.addCleanup(mock.patch.stopall)
+        self.addCleanup(monitor._stop_counter, 'incoming')
+        self.feed(monitor, 'RING;0;0111;1234;SIP0;', 'CONNECT;0;10;0111;')
+        self.clock.return_value = 130.0
+        self.feed(monitor, 'RING;1;0222;1234;SIP0;')
+        return monitor
+
+    def test_waiting_call_is_not_answered(self):
+        monitor = self.create_waiting_monitor()
+        counter = monitor._counters['incoming']
+        self.feed(monitor, 'DISCONNECT;1;0;')
+        self.assertIs(monitor._counters['incoming'], counter, 'the first call is still counted')
+        self.assertFalse(counter[0].is_set())
+        self.assertEqual(self.get_values('is_call_incoming'), [True, True])
+        self.assertEqual(self.get_values('call_event_incoming')[-1], 'connect')
+
+        self.feed(monitor, 'DISCONNECT;0;60;')
+        self.assertEqual(self.get_values('is_call_incoming')[-1], False)
+        self.assertEqual(self.get_values('call_event_incoming')[-1], 'disconnect')
+        self.assertEqual(monitor._counters, {})
+
+    def test_duration_of_first_call_continues_after_the_second_one(self):
+        monitor = self.create_waiting_monitor()
+        self.feed(monitor, 'CONNECT;1;10;0222;')
+        self.clock.return_value = 150.0
+        self.items['call_duration_incoming'].written.clear()
+        self.feed(monitor, 'DISCONNECT;1;20;')
+        self.assertTrue(self.items['call_duration_incoming'].written.wait(5))
+        self.assertEqual(self.get_values('call_duration_incoming')[-1], 50)
+        self.assertEqual(self.get_values('is_call_incoming')[-1], True)
+
+    def test_first_call_ends_while_second_one_rings(self):
+        monitor = self.create_waiting_monitor()
+        self.feed(monitor, 'DISCONNECT;0;30;')
+        self.assertEqual(self.get_values('is_call_incoming'), [True, True])
+        self.assertEqual(self.get_values('call_event_incoming')[-1], 'ring')
 
     def test_start_without_call_list(self):
         monitor = self.create_monitor(is_call_incoming='any', call_event='any', last_caller_incoming='any')
